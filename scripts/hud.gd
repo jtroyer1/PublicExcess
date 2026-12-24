@@ -1,0 +1,748 @@
+extends Node2D
+## Scoreboard, host booth, the clock, and every full-screen card in the show.
+
+const Pen = preload("res://scripts/pen.gd")
+const Boss = preload("res://scripts/boss.gd")
+const Rooms = preload("res://scripts/rooms.gd")
+const Player = preload("res://scripts/player.gd")
+const Props = preload("res://scripts/prop_art.gd")
+const Show = preload("res://scripts/show.gd")
+
+const ADS := [
+	{"brand": "GRISTLE-O'S", "line": "The breakfast cereal that fights back.", "small": "Do not eat after it has made eye contact. Call 555-0142.", "a": Color(0.72, 0.42, 0.14), "b": Color(0.24, 0.09, 0.07), "icon": 0},
+	{"brand": "GRUB COLA", "line": "Now with thirty percent more grub.", "small": "The wriggling is how you know it's working. Call 555-0118.", "a": Color(0.46, 0.56, 0.2), "b": Color(0.09, 0.14, 0.08), "icon": 1},
+	{"brand": "LAST RESORT RESORTS", "line": "You can check in.", "small": "Beach is a car park. Sharks are staff. Call 555-0166.", "a": Color(0.4, 0.58, 0.6), "b": Color(0.09, 0.13, 0.19), "icon": 2},
+	{"brand": "HONEST GARY'S LIMBS", "line": "Pre-owned. Mostly left ones.", "small": "Unit 9, behind the tyre place. Cash only. Call 555-0109.", "a": Color(0.74, 0.58, 0.24), "b": Color(0.17, 0.11, 0.12), "icon": 3},
+	{"brand": "SLUMBR", "line": "The mattress that decides when you wake up.", "small": "One hundred night trial. Then an actual trial. Call 555-0177.", "a": Color(0.5, 0.47, 0.6), "b": Color(0.1, 0.09, 0.14), "icon": 4},
+]
+const MENU := ["one contestant", "two contestants", "settings", "how to survive", "quit"]
+const SHEET := Color(0.80, 0.77, 0.68)
+const PEN := Color(0.11, 0.13, 0.26)
+const RED_PEN := Color(0.62, 0.08, 0.07)
+
+var t := 0.0
+var _pen
+var banners: Array = []
+var stamps: Array = []   # big red strike Xs
+var _board: ColorRect
+
+
+func _ready() -> void:
+	_pen = Pen.new(self)
+	_board = ColorRect.new()
+	_board.size = Vector2(1920, 122)
+	_board.show_behind_parent = true
+	_board.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/panel.gdshader")
+	_board.material = m
+	add_child(_board)
+
+
+func update(dt: float) -> void:
+	t += dt
+	if banners.size() > 0:
+		banners[0].t += dt
+		if banners[0].t > banners[0].dur:
+			banners.pop_front()
+	for s in stamps:
+		s[0] += dt
+	stamps = stamps.filter(func(s): return s[0] < 1.0)
+	var S = G.main.S
+	_board.visible = not (G.main.state in [S.LOAD, S.TITLE, S.ADS])
+	queue_redraw()
+
+
+## big banners fill the screen; the rest stay out of the way of the shooting
+func banner(text: String, sub := "", col := G.GOLD, dur := 1.7, big := false) -> void:
+	if banners.size() > 1:
+		banners.pop_back()
+	banners.append({"text": text, "sub": sub, "col": col, "dur": dur, "t": 0.0, "big": big})
+
+
+func strike(p) -> void:
+	stamps.append([0.0, p.strikes, p.idx])
+
+
+func _draw() -> void:
+	var u := Time.get_ticks_usec()
+	var S = G.main.S
+	var st: int = G.main.state
+	match st:
+		S.LOAD: _load_screen()
+		S.TITLE: _title()
+		_:
+			if st == S.ADS:
+				_ad()
+			else:
+				_bars()
+				_challenge()
+				_boss_bar()
+				if st == S.INTRO: _intro()
+				if st == S.CLEAR: _clear()
+				if st == S.WHEEL: _wheel()
+				if st == S.CONTINUE: _continue()
+				if st == S.OVER: _over()
+				if st != S.OVER and st != S.WHEEL:
+					_banner()
+					_strikes()
+	if G.main.paused:
+		_pause()
+	elif G.main.panel == "settings":
+		_settings()
+	elif G.main.panel == "how":
+		_how()
+	_pen.end()
+	G.lap("DRAW.hud", u)
+
+
+func _dim(a: float) -> void:
+	draw_rect(Rect2(0, 0, 1920, 1080), Color(0.015, 0.013, 0.012, a))
+
+
+func _hand(pos: Vector2, s: String, size: int, col := PEN, align := 0) -> void:
+	G.text(self, pos, s, size, col, align, 0, G.INK, G.font_hand)
+
+
+func _ui(pos: Vector2, s: String, size: int, col := G.PAPER, align := 1) -> void:
+	G.text(self, pos + Vector2(2, 2), s, size, Color(0, 0, 0, col.a * 0.8), align, 0, G.INK, G.font_ui)
+	G.text(self, pos, s, size, col, align, 0, G.INK, G.font_ui)
+
+
+## A sheet of paper that has been through the photocopier too many times.
+func _paper(r: Rect2, col := SHEET, lined := true) -> void:
+	draw_rect(Rect2(r.position + Vector2(9, 12), r.size), Color(0, 0, 0, 0.45))
+	draw_rect(r, col)
+	draw_rect(Rect2(r.position, Vector2(r.size.x, 5)), Color(1, 1, 1, 0.14))
+	draw_rect(Rect2(r.position + Vector2(r.size.x - 7, 0), Vector2(7, r.size.y)), Color(0, 0, 0, 0.06))
+	if lined:
+		var y := r.position.y + 62.0
+		while y < r.end.y - 14.0:
+			draw_line(Vector2(r.position.x, y), Vector2(r.end.x, y), Color(0.3, 0.38, 0.5, 0.13), 1.5)
+			y += 31.0
+	var q := r.end - Vector2(120, 96)  # coffee
+	draw_arc(q, 46, 0.4, 5.9, 48, Color(0.36, 0.22, 0.1, 0.17), 6.0, true)
+	draw_arc(q, 43, 2.0, 6.6, 40, Color(0.36, 0.22, 0.1, 0.12), 3.0, true)
+
+
+# ---------------------------------------------------------------- always-on furniture
+
+## Scoreboard numbers on hinged cards, some of which hang properly.
+func _flip(x: float, y: float, s: String, w: float, h: float, col := G.PAPER) -> void:
+	for i in s.length():
+		var oy := sin(i * 5.3 + 1.0) * 1.4
+		_pen.rbox(x + 1, y + oy + 3, w - 3, h, 3, Color(0, 0, 0, 0.5))
+		_pen.rbox(x, y + oy, w - 3, h, 3, Color(0.085, 0.082, 0.078))
+		G.text(self, Vector2(x + (w - 3) * 0.5, y + oy + h * 0.5), s[i], int(h * 0.82), col.darkened(0.06 * (i % 3)))
+		_pen.box(x, y + oy, w - 3, h * 0.5, Color(1, 1, 1, 0.045))
+		_pen.box(x, y + oy + h * 0.5 - 1.0, w - 3, 2.0, Color(0, 0, 0, 0.75))
+		x += w
+
+
+func _bars() -> void:
+	var p = _pen
+	var show = G.show
+	draw_rect(Rect2(0, 122, 1920, 7), Color(0.05, 0.045, 0.04))
+	draw_rect(Rect2(0, 129, 1920, 8), Color(0, 0, 0, 0.35))
+	for x in [10.0, 474.0, 1450.0, 1910.0]:  # four of the original twelve screws
+		p.circ(Vector2(x, 12), 4.5, Color(0.36, 0.35, 0.33))
+		p.ln(Vector2(x - 3, 10), Vector2(x + 3, 14), 1.5, Color(0.1, 0.1, 0.1))
+	for pl in G.world.players:
+		_player_panel(pl, 22.0 if pl.idx == 0 else 1478.0)
+	# the host, on the only monitor that still works
+	p.rbox(488, 6, 146, 112, 9, Color(0.05, 0.045, 0.04))
+	p.rbox(486, 4, 146, 112, 9, Color(0.47, 0.43, 0.34))
+	p.rbox(494, 11, 117, 97, 7, Color(0.03, 0.03, 0.03))
+	draw_texture_rect(G.stage.host_vp.get_texture(), Rect2(497, 14, 111, 89), false)
+	for i in 3:
+		p.circ(Vector2(621.5, 26 + i * 20), 5, Color(0.2, 0.19, 0.17))
+	p.circ(Vector2(621.5, 96), 3, Color(0.75, 0.12, 0.08) if show.cap_t > 0.0 else Color(0.25, 0.07, 0.06))
+	# closed captions
+	if show.cap_t > 0.0:
+		var size := 18
+		var lines := _cc_wrap(">> " + show.caption, size, 236.0)
+		if lines.size() > 5:
+			size = 15
+			lines = _cc_wrap(">> " + show.caption, size, 236.0)
+		var lh := size + 4.0
+		var y0 := 60.0 - (lines.size() - 1) * lh * 0.5
+		for i in lines.size():
+			var w: float = G.font_cc.get_string_size(lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+			draw_rect(Rect2(642, y0 + i * lh - lh * 0.5, w + 12, lh), Color(0.01, 0.01, 0.01, 0.95))
+			G.text(self, Vector2(648, y0 + i * lh), lines[i], size, Color(0.88, 0.88, 0.85), 0, 0, G.INK, G.font_cc)
+	_clock_face(Vector2(960, 74), 68.0)
+	# clout
+	Props.tape(p, Vector2(1104, 22), "clout", 17, -0.03)
+	_flip(1056, 38, "%07d" % int(show.shown_clout), 36, 50)
+	var m: int = show.mult()
+	_flip(1056, 92, "x%d" % m, 22, 27, G.PAPER if m == 1 else (G.GOLD if m < 10 else G.RED.lightened(0.25)))
+	if show.combo > 4:
+		_hand(Vector2(1136, 105), "%d in a row" % show.combo, 19, Color(G.PAPER, 0.35 + 0.5 * show.combo_t))
+	if G.world.players.size() < 2:  # running order, on an index card
+		var w = G.world
+		draw_set_transform(Vector2(1690, 60), 0.012)
+		draw_rect(Rect2(-212, -47, 430, 100), Color(0, 0, 0, 0.4))
+		draw_rect(Rect2(-216, -52, 430, 100), SHEET)
+		draw_line(Vector2(-216, -18), Vector2(214, -18), Color(0.6, 0.15, 0.12, 0.45), 1.5)
+		for i in 2:
+			draw_line(Vector2(-216, 8 + i * 24), Vector2(214, 8 + i * 24), Color(0.3, 0.38, 0.5, 0.22), 1.2)
+		var nm: String = w.room.get("name", "").to_lower()
+		_hand(Vector2(-204, -35), "round %d" % (G.main.round_i + (0 if G.main.state == G.main.S.WHEEL else 1)), 19)
+		_hand(Vector2(-204, -5), nm, mini(21, int(640.0 / maxf(1.0, nm.length()))))
+		if not w.room.has("boss") and G.main.state == G.main.S.PLAY:
+			_hand(Vector2(204, -35), "%d to go" % w.remaining(), 19, RED_PEN, 2)
+		if w.twist != "none":
+			var tw: Dictionary = Rooms.TWISTS.filter(func(x): return x.id == w.twist)[0]
+			_hand(Vector2(-204, 24), "+ " + tw.name.to_lower(), 19, RED_PEN)
+		draw_set_transform(Vector2.ZERO)
+	# bottom strip: the station's one graphic
+	draw_rect(Rect2(0, 1042, 1920, 38), Color(0.045, 0.043, 0.042, 0.96))
+	draw_rect(Rect2(0, 1040, 1920, 2), Color(0.35, 0.33, 0.28))
+	p.circ(Vector2(24, 1061), 7, Color(0.7, 0.1, 0.07) if fmod(t, 1.6) < 1.0 else Color(0.25, 0.05, 0.04))
+	G.text(self, Vector2(40, 1061), "CH.66 PUBLIC ACCESS", 18, Color(0.76, 0.74, 0.67), 0, 0, G.INK, G.font_cc)
+	var viewers := int(212 + show.kills * 1.7 + show.clock * 31 + sin(t * 0.4) * 9)
+	G.text(self, Vector2(262, 1061), "%d watching" % viewers, 17, Color(0.5, 0.49, 0.44), 0, 0, G.INK, G.font_cc)
+	var x := 1900.0
+	for i in range(show.chat.size() - 1, -1, -1):
+		var c: Array = show.chat[i]
+		var wn: float = G.font_ui.get_string_size(c[0] + ": ", HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
+		var wt: float = G.font_ui.get_string_size(c[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
+		x -= wn + wt
+		if x < 440.0:
+			break
+		var al := clampf(c[3] * 5.0, 0, 1)
+		G.text(self, Vector2(x, 1061), c[0] + ": ", 17, Color(c[2].lerp(G.PAPER, 0.35).darkened(0.12), al), 0, 0, G.INK, G.font_ui)
+		G.text(self, Vector2(x + wn, 1061), c[1], 17, Color(G.PAPER.darkened(0.15), al * 0.9), 0, 0, G.INK, G.font_ui)
+		x -= 34.0
+
+
+func _cc_wrap(s: String, size: int, w: float) -> PackedStringArray:
+	var out := PackedStringArray()
+	var line := ""
+	for word in s.split(" "):
+		var tri := word if line == "" else line + " " + word
+		if G.font_cc.get_string_size(tri, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > w and line != "":
+			out.append(line)
+			line = word
+		else:
+			line = tri
+	out.append(line)
+	return out
+
+
+func _player_panel(pl, x: float) -> void:
+	var p = _pen
+	var c: Color = Player.COLS[pl.idx]
+	Props.tape(p, Vector2(x + 82, 22), "contestant %d" % (pl.idx + 1), 17, -0.015, c.lightened(0.42))
+	if pl.state == 2:
+		Props.tape(p, Vector2(x + 210, 78), "has left the show", 30, -0.03, SHEET, RED_PEN)
+		return
+	for i in mini(pl.lives, 9):  # understudies: one hard hat each
+		var q := Vector2(x + 190 + i * 27, 22)
+		p.circ(q + Vector2(1, 2), 10, Color(0, 0, 0, 0.5))
+		p.circ(q, 10, Color(0.72, 0.7, 0.65))
+		p.rbox(q.x - 7, q.y - 3, 14, 7, 3, Color(0.08, 0.08, 0.09))
+	for i in 3:  # three strikes, on hinged cards
+		var on: bool = i < pl.strikes
+		p.rbox(x + 2 + i * 39, 44, 35, 34, 3, Color(0, 0, 0, 0.5))
+		p.rbox(x + i * 39, 42, 35, 34, 3, Color(0.56, 0.07, 0.05) if on else Color(0.095, 0.09, 0.085))
+		G.text(self, Vector2(x + 17.5 + i * 39, 60), "X", 30, G.PAPER if on else Color(1, 1, 1, 0.1))
+		p.box(x + i * 39, 58, 35, 2, Color(0, 0, 0, 0.6))
+	var W: Dictionary = Player.WEAPONS[pl.weapon]
+	_hand(Vector2(x + 128, 60), W.name.to_lower(), 23, Color(0.86, 0.83, 0.74))
+	p.rbox(x, 86, 282, 24, 3, Color(0.03, 0.028, 0.025))
+	var f: float = 1.0 if pl.infinite() else clampf(pl.ammo / W.ammo, 0, 1)
+	if f > 0.02:
+		p.box(x + 4, 90, 274 * f, 16, Color(0.62, 0.45, 0.13) if f > 0.25 or pl.infinite() else Color(0.6, 0.13, 0.08))
+		p.box(x + 4, 90, 274 * f, 5, Color(1, 1, 1, 0.13))
+	for i in 9:
+		p.box(x + 4 + (i + 1) * 27.4, 90, 1.5, 16, Color(0, 0, 0, 0.45))
+	G.text(self, Vector2(x + 141, 98), "∞" if pl.infinite() else ("%.0f" % ceilf(pl.ammo)), 17, G.PAPER, 1, 5)
+	for i in 3:
+		var q := Vector2(x + 308 + i * 36, 98)
+		if i < pl.showstoppers:
+			p.star(q + Vector2(1, 2), 15, Color(0, 0, 0, 0.5), 5, 0.45, i * 0.3)
+			p.star(q, 15, Color(0.8, 0.62, 0.2), 5, 0.45, i * 0.3)
+		else:
+			p.ring(q, 9, 2, Color(0, 0, 0, 0.45))
+	var px := x + 410.0
+	for b in [[pl.skates, 11.0, 0], [pl.doubles, 15.0, 2], [G.world.slowmo, 6.0, 5]]:
+		if b[0] > 0.0:
+			p.circ(Vector2(px - 14, 60), 12, Props.PCOL[b[2]])
+			p.ring(Vector2(px - 14, 60), 14, 3, G.PAPER, -PI / 2, -PI / 2 + TAU * minf(1.0, b[0] / b[1]))
+			px -= 34
+
+
+## Liberated from a school.
+func _clock_face(c: Vector2, r: float) -> void:
+	var p = _pen
+	var show = G.show
+	var ok: bool = show.overkill > 0.0
+	var near_mid: float = clampf((show.clock - 9.0) / 3.0, 0, 1)
+	p.at(c, 0.05 + sin(t * 26.0) * 0.012 * near_mid)
+	p.circ(Vector2(4, 6), r + 1, Color(0, 0, 0, 0.5))
+	p.circ(Vector2.ZERO, r, Color(0.09, 0.088, 0.085))
+	p.ring(Vector2.ZERO, r - 3, 2, Color(1, 1, 1, 0.12), 3.4, 5.4)
+	p.circ(Vector2.ZERO, r - 8, Color(0.82, 0.78, 0.66) if not ok else Color(0.78, 0.4, 0.3).lerp(Color(0.6, 0.14, 0.1), 0.5 + 0.5 * sin(t * 9.0)))
+	var ang: float = (show.clock / 12.0 if not ok else show.overkill / 10.0) * TAU
+	if ang > 0.02:
+		var pts := PackedVector2Array([Vector2.ZERO])
+		var n := maxi(3, int(ang * 7.0))
+		for i in n + 1:
+			pts.append(Vector2.from_angle(-PI * 0.5 + minf(ang, TAU - 0.01) * i / n) * (r - 9))
+		p.poly(pts, Color(0.62, 0.13, 0.09, 0.26 + 0.22 * near_mid))
+	for i in 60:
+		var d := Vector2.from_angle(i * TAU / 60.0)
+		p.ln(d * (r - 10), d * (r - (17 if i % 5 == 0 else 13)), 2.4 if i % 5 == 0 else 1.0, Color(0.1, 0.09, 0.08))
+	for i in [0, 3, 6, 9]:
+		G.text(self, Vector2.from_angle(i * TAU / 12.0 - PI * 0.5) * (r - 27), str(12 if i == 0 else i), 19, Color(0.1, 0.09, 0.08), 1, 0, G.INK, G.font_ui)
+	var hd := Vector2.from_angle(ang - PI * 0.5)
+	p.ln(-hd * 9, hd * (r - 34), 6, Color(0.07, 0.065, 0.06))
+	var md := Vector2.from_angle(ang * 12.0 - PI * 0.5)
+	p.ln(-md * 10, md * (r - 18), 3.5, Color(0.07, 0.065, 0.06))
+	var sd := Vector2.from_angle(floorf(t) * TAU / 60.0 - PI * 0.5)
+	p.ln(-sd * 14, sd * (r - 14), 1.5, Color(0.65, 0.1, 0.07))
+	p.circ(Vector2.ZERO, 4.5, Color(0.07, 0.065, 0.06))
+	p.ln(Vector2(12, -52), Vector2(24, -26), 1.2, Color(1, 1, 1, 0.5))  # cracked in transit
+	p.ln(Vector2(24, -26), Vector2(49, -14), 1.2, Color(1, 1, 1, 0.5))
+	p.ln(Vector2(24, -26), Vector2(18, 4), 1.0, Color(1, 1, 1, 0.35))
+	if ok:
+		G.text(self, Vector2(0, 2), "%d" % ceili(show.overkill), 62, G.PAPER, 1, 10)
+	p.end()
+
+
+func _challenge() -> void:
+	var ch: Dictionary = G.show.challenge
+	if ch.is_empty() or G.main.state != G.main.S.PLAY:
+		return
+	ch.age += 0.016
+	var y := lerpf(80.0, 176.0, minf(1.0, ch.age * 4.0))
+	var p = _pen
+	# a runner holds up a cue card
+	draw_rect(Rect2(664, y - 24, 600, 66), Color(0, 0, 0, 0.4))
+	draw_rect(Rect2(660, y - 30, 600, 66), SHEET)
+	var line: String = ch.name.to_lower() + ": " + ch.desc
+	_hand(Vector2(960, y - 9), line, mini(23, int(1000.0 / maxf(1.0, line.length()))), PEN, 1)
+	p.box(680, y + 16, 560, 10, Color(0, 0, 0, 0.18))
+	p.box(680, y + 16, 560 * clampf(ch.t / ch.max, 0, 1), 10, PEN if ch.t > 4.0 or fmod(t, 0.4) < 0.2 else RED_PEN)
+	if ch.id in ["speed", "cola", "spot"]:
+		Props.tape(p, Vector2(1318, y), "%d / %d" % [int(ch.n), int(ch.goal)], 22, 0.04)
+
+
+func _boss_bar() -> void:
+	var b = G.world.boss
+	if b == null or b.dead or G.main.state != G.main.S.PLAY:
+		return
+	var h: Vector2 = b.total_hp()
+	var p = _pen
+	var f := clampf(h.x / maxf(h.y, 1.0), 0, 1)
+	p.rbox(462, 1000, 1000, 30, 3, Color(0, 0, 0, 0.5))
+	p.rbox(460, 997, 1000, 30, 3, Color(0.05, 0.045, 0.04))
+	p.box(465, 1002, 990 * f, 20, Color(0.5, 0.09, 0.06))
+	p.box(465, 1002, 990 * f, 6, Color(1, 1, 1, 0.1))
+	for i in 9:
+		p.box(465 + (i + 1) * 99.0, 1002, 2, 20, Color(0, 0, 0, 0.5))
+	G.text(self, Vector2(960, 1012), Boss.NAMES[b.bk], 20, G.PAPER, 1, 5)
+
+
+## Lower thirds from a character generator nobody has the manual for.
+func _banner() -> void:
+	if banners.is_empty():
+		return
+	var b: Dictionary = banners[0]
+	var a := minf(clampf(b.t * 9.0, 0, 1), clampf((b.dur - b.t) * 6.0, 0, 1))
+	if b.big:
+		var size := mini(104, int(1500.0 / maxf(8.0, b.text.length()) * 1.6))
+		draw_rect(Rect2(0, 360, 1920, 170 if b.sub != "" else 130), Color(0.03, 0.028, 0.026, 0.84 * a))
+		draw_rect(Rect2(0, 360, 1920, 4), Color(0.6, 0.12, 0.08, a))
+		G.text(self, Vector2(964, 430), b.text, size, Color(0, 0, 0, a))
+		G.text(self, Vector2(960, 426), b.text, size, Color(b.col.lerp(G.PAPER, 0.35), a))
+		if b.sub != "":
+			_ui(Vector2(960, 500), b.sub, 28, Color(G.PAPER, a))
+		return
+	var size := 34
+	var w: float = maxf(G.font.get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x, G.font_ui.get_string_size(b.sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x) + 60.0
+	var hh := 84.0 if b.sub != "" else 54.0
+	var y := 940.0 - hh
+	draw_rect(Rect2(140, y, w, hh), Color(0.11, 0.14, 0.24, 0.93 * a))
+	draw_rect(Rect2(140, y, w, 3), Color(0.62, 0.6, 0.52, a))
+	draw_rect(Rect2(140, y, 10, hh), Color(0.55, 0.42, 0.14, a))
+	G.text(self, Vector2(172, y + 30), b.text, size, Color(0, 0, 0, a), 0)
+	G.text(self, Vector2(170, y + 28), b.text, size, Color(G.PAPER, a), 0)
+	if b.sub != "":
+		G.text(self, Vector2(170, y + 62), b.sub, 21, Color(0.78, 0.76, 0.68, a), 0, 0, G.INK, G.font_ui)
+
+
+func _strikes() -> void:
+	for s in stamps:
+		var k: float = s[0]
+		var a := clampf((1.0 - k) * 3.0, 0, 1) * 0.85
+		var n: int = s[1]
+		for i in n:
+			var c := Vector2(960 + (i - (n - 1) * 0.5) * 130, 250)
+			draw_rect(Rect2(c - Vector2(52, 52), Vector2(108, 108)), Color(0, 0, 0, a * 0.5))
+			draw_rect(Rect2(c - Vector2(56, 56), Vector2(108, 108)), Color(0.5, 0.06, 0.045, a))
+			G.text(self, c - Vector2(2, 0), "X", 104, Color(G.PAPER, a))
+
+
+# ---------------------------------------------------------------- cards
+
+func _load_screen() -> void:
+	draw_rect(Rect2(0, 0, 1920, 1080), Color(0.03, 0.03, 0.03))
+	var cols := [Color(0.62, 0.62, 0.6), Color(0.6, 0.57, 0.16), Color(0.18, 0.52, 0.53), Color(0.19, 0.5, 0.17), Color(0.5, 0.18, 0.47), Color(0.52, 0.14, 0.11), Color(0.13, 0.15, 0.45)]
+	for i in 7:
+		draw_rect(Rect2(i * 1920.0 / 7.0, 0, 1920.0 / 7.0 + 1, 760), cols[i].darkened(0.25))
+	draw_rect(Rect2(0, 760, 1920, 320), Color(0.06, 0.06, 0.065))
+	draw_rect(Rect2(420, 400, 1080, 240), Color(0.03, 0.03, 0.03, 0.96))
+	G.text(self, Vector2(960, 466), "PLEASE STAND BY", 74, G.PAPER)
+	var tips := ["Plugging everything into one socket...", "Asking the audience to sit nearer the front...", "Peeling the price stickers off the prizes...", "Moving a filing cabinet away from the fire exit..."]
+	G.text(self, Vector2(960, 546), tips[int(Sfx.progress * 3.99)], 26, Color(0.76, 0.74, 0.67), 1, 0, G.INK, G.font_cc)
+	draw_rect(Rect2(560, 590, 800, 14), Color(0.16, 0.16, 0.15))
+	draw_rect(Rect2(560, 590, 800 * Sfx.progress, 14), Color(0.62, 0.45, 0.13))
+
+
+## Letters cut out of whatever was in the skip.
+func _letter(c: Vector2, s: String, size: float, i: int) -> void:
+	var rot := sin(i * 4.7 + 0.6) * 0.06 + sin(t * 0.7 + i) * 0.006
+	var bg: Color = [Color(0.52, 0.12, 0.08), Color(0.62, 0.46, 0.28), Color(0.7, 0.52, 0.17), Color(0.2, 0.28, 0.32), Color(0.56, 0.41, 0.25)][(i * 3) % 5]
+	var w := size * 0.72
+	draw_line(c + Vector2(-w * 0.3, -size * 0.5), Vector2(c.x - w * 0.3, 0), Color(0.03, 0.03, 0.03), 2.0)
+	draw_line(c + Vector2(w * 0.3, -size * 0.5), Vector2(c.x + w * 0.3, 0), Color(0.03, 0.03, 0.03), 2.0)
+	draw_set_transform(c, rot)
+	draw_rect(Rect2(-w * 0.5 + 8, -size * 0.5 + 11, w, size), Color(0, 0, 0, 0.5))
+	draw_rect(Rect2(-w * 0.5, -size * 0.5, w, size), bg)
+	draw_rect(Rect2(-w * 0.5, -size * 0.5, w, 5), Color(1, 1, 1, 0.16))
+	draw_rect(Rect2(-w * 0.5, size * 0.5 - 7, w, 7), Color(0, 0, 0, 0.25))
+	for j in 3:  # corrugation showing through
+		draw_line(Vector2(-w * 0.5, -size * 0.2 + j * size * 0.24), Vector2(w * 0.5, -size * 0.2 + j * size * 0.24 + 2), Color(0, 0, 0, 0.09), 3.0)
+	G.text(self, Vector2(3, 5), s, int(size * 0.92), Color(0, 0, 0, 0.45))
+	G.text(self, Vector2.ZERO, s, int(size * 0.92), SHEET if bg.get_luminance() < 0.42 else Color(0.09, 0.075, 0.065))
+	draw_set_transform(Vector2.ZERO)
+
+
+func _title() -> void:
+	var p = _pen
+	_dim(0.5)
+	var w1 := "OVERKILL"
+	for i in 8:
+		_letter(Vector2(960 + (i - 3.5) * 158, 196 + sin(i * 2.1) * 7), w1[i], 206, i)
+	var w2 := "O'CLOCK"
+	for i in 7:
+		var c := Vector2(960 + (i - 3) * 128, 410 + sin(i * 1.7 + 1.0) * 6)
+		if i == 2:
+			_wall_clock(c, 74)
+		elif i == 1:
+			_letter(c + Vector2(0, -34), "'", 86, i + 9)
+		else:
+			_letter(c, w2[i], 160, i + 9)
+	Props.tape(p, Vector2(960, 532), "live from a condemned furniture warehouse", 25, -0.012)
+	for i in MENU.size():
+		var on: bool = G.main.menu_i == i
+		var y := 640.0 + i * 66.0
+		if on:
+			Props.tape(p, Vector2(960, y), MENU[i], 37, 0.012 * (1 if i % 2 else -1))
+		else:
+			_hand(Vector2(962, y + 2), MENU[i], 33, Color(0, 0, 0, 0.8), 1)
+			_hand(Vector2(960, y), MENU[i], 33, Color(0.78, 0.75, 0.66), 1)
+	_ui(Vector2(960, 1010), "best clout: " + G.commas(G.hi), 23, Color(0.76, 0.7, 0.55))
+	var pads := Input.get_connected_joypads().size()
+	G.text(self, Vector2(1896, 1056), "%d gamepad%s detected" % [pads, "" if pads == 1 else "s"], 18, Color(1, 1, 1, 0.4), 2, 0, G.INK, G.font_ui)
+
+
+func _wall_clock(c: Vector2, r: float) -> void:
+	var p = _pen
+	p.at(c, 0.06)
+	p.circ(Vector2(7, 10), r, Color(0, 0, 0, 0.5))
+	p.circ(Vector2.ZERO, r, Color(0.09, 0.088, 0.085))
+	p.circ(Vector2.ZERO, r - 9, Color(0.82, 0.78, 0.66))
+	for i in 12:
+		var d := Vector2.from_angle(i * TAU / 12)
+		p.ln(d * (r - 11), d * (r - 20), 4 if i % 3 == 0 else 2, Color(0.1, 0.09, 0.08))
+	p.ln(Vector2(0, 9), Vector2(0, -r * 0.5), 7, Color(0.07, 0.065, 0.06))
+	p.ln(Vector2(2, 10), Vector2(-r * 0.09, -r * 0.72), 4.5, Color(0.07, 0.065, 0.06))
+	var sd := Vector2.from_angle(floorf(t) * TAU / 60.0 - PI * 0.5)
+	p.ln(-sd * 14, sd * (r - 16), 2, Color(0.65, 0.1, 0.07))
+	p.circ(Vector2.ZERO, 5.5, Color(0.07, 0.065, 0.06))
+	p.end()
+
+
+## The slate.
+func _intro() -> void:
+	var k: float = G.main.st
+	var r: Dictionary = G.world.room
+	var isb: bool = r.has("boss")
+	var inn := 1.0 - pow(1.0 - minf(1.0, k * 3.2), 3.0)
+	var out := pow(clampf((k - 2.5) * 3.0, 0, 1), 2.0)
+	var o := Vector2(960, lerpf(1500.0, 590.0, inn) + out * 900.0)
+	var rot := -0.02 + 0.015 * sin(k * 2.0)
+	draw_set_transform(o, rot)
+	draw_rect(Rect2(-468, -206, 960, 430), Color(0, 0, 0, 0.5))
+	draw_rect(Rect2(-480, -220, 960, 430), Color(0.085, 0.09, 0.088))
+	draw_rect(Rect2(-480, -220, 960, 430), Color(0.36, 0.28, 0.18), false, 9.0)
+	for q in [[-300, 90, 260, 26], [120, -40, 300, 30], [-60, 140, 420, 22]]:  # last week's chalk
+		draw_rect(Rect2(q[0], q[1], q[2], q[3]), Color(1, 1, 1, 0.025))
+	_sticks(0.0, 0.0)
+	var chalk := Color(0.86, 0.86, 0.8, 0.94)
+	var lab := Color(0.6, 0.6, 0.55)
+	draw_line(Vector2(-476, -100), Vector2(476, -100), Color(0.5, 0.5, 0.46), 2)
+	draw_line(Vector2(-476, 118), Vector2(476, 118), Color(0.5, 0.5, 0.46), 2)
+	for x in [-160.0, 160.0]:
+		draw_line(Vector2(x, -176), Vector2(x, -100), Color(0.5, 0.5, 0.46), 2)
+	var act: Dictionary = Rooms.ACTS[r.act]
+	for q in [[-466.0, "SCENE", str(r.act + 1)], [-146.0, "TAKE", str(G.main.round_i + 1)], [174.0, "SOUND", "probably"]]:
+		G.text(self, Vector2(q[0], -160), q[1], 17, lab, 0, 0, G.INK, G.font_ui)
+		_hand(Vector2(q[0] + 170, -132), q[2], 40, chalk, 1)
+	_hand(Vector2(0, -64), act.name.to_lower(), 27, Color(chalk, 0.7), 1)
+	_hand(Vector2(0, 8), r.name.to_lower(), mini(62, int(1220.0 / r.name.length())), chalk if not isb else Color(0.9, 0.5, 0.42), 1)
+	_hand(Vector2(0, 78), r.tag, mini(27, int(1500.0 / r.tag.length())), Color(chalk, 0.75), 1)
+	if G.world.twist != "none":
+		var tw: Dictionary = Rooms.TWISTS.filter(func(x): return x.id == G.world.twist)[0]
+		_hand(Vector2(0, 162), "note: " + tw.name.to_lower(), 32, Color(0.88, 0.7, 0.35), 1)
+	else:
+		G.text(self, Vector2(-466, 162), "PROD.  OVERKILL O'CLOCK      DIR.  resigned", 22, lab, 0, 0, G.INK, G.font_ui)
+	# clap
+	var open := 0.32 * (1.0 - pow(clampf((k - 1.95) * 9.0, 0, 1), 2.0))
+	draw_set_transform_matrix(Transform2D(rot, o) * Transform2D(-open, Vector2(-480, -222)))
+	_sticks(480.0, -44.0)
+	draw_set_transform(Vector2.ZERO)
+
+
+func _sticks(ox: float, oy: float) -> void:
+	draw_rect(Rect2(-480 + ox, -220 + oy + (222 if ox > 0.0 else 0), 960, 42), Color(0.82, 0.8, 0.72))
+	var y := -220 + oy + (222 if ox > 0.0 else 0)
+	for i in 9:
+		var x := -470.0 + ox + i * 108.0
+		var s := 24.0 if ox > 0.0 else -24.0
+		draw_colored_polygon(PackedVector2Array([Vector2(x + maxf(0, s), y), Vector2(x + 52 + maxf(0, s), y), Vector2(x + 52 + maxf(0, -s), y + 42), Vector2(x + maxf(0, -s), y + 42)]), Color(0.07, 0.07, 0.07))
+
+
+func _clear() -> void:
+	var k: float = G.main.st
+	if k < 0.5:
+		return
+	var e := 1.0 - pow(1.0 - minf(1.0, (k - 0.5) * 3.5), 3.0)
+	draw_set_transform(Vector2(960, lerpf(1400, 430, e)), -0.018)
+	_paper(Rect2(-430, -140, 860, 280), SHEET, false)
+	_hand(Vector2(0, -70), "that's a wrap", 72, PEN, 1)
+	if k > 1.1:
+		_hand(Vector2(0, 26), "room bonus  +" + G.commas(G.main.room_bonus), 36, RED_PEN, 1)
+	if k > 1.6:
+		_hand(Vector2(0, 88), G.main.room_note.to_lower(), 24, Color(PEN, 0.8), 1)
+	draw_set_transform(Vector2.ZERO)
+
+
+func _wheel() -> void:
+	var p = _pen
+	var m = G.main
+	_dim(minf(0.72, m.st * 2.0))
+	var c := Vector2(960, 610)
+	var n := Rooms.TWISTS.size()
+	var rad := 335.0
+	var cols := [Color(0.5, 0.15, 0.1), Color(0.62, 0.55, 0.4), Color(0.18, 0.28, 0.32), Color(0.6, 0.43, 0.14), Color(0.27, 0.31, 0.17)]
+	p.at(c)
+	p.circ(Vector2(12, 18), rad + 22, Color(0, 0, 0, 0.5))
+	p.circ(Vector2.ZERO, rad + 20, Color(0.3, 0.21, 0.125))
+	p.circ(Vector2.ZERO, rad + 14, Color(0.42, 0.31, 0.19))
+	for i in n:
+		var a0: float = m.wheel_a + i * TAU / n
+		var pts := PackedVector2Array([Vector2.ZERO])
+		for j in 17:
+			pts.append(Vector2.from_angle(a0 + TAU / n * j / 16.0) * rad)
+		p.poly(pts, cols[i % 5])
+	for i in 6:  # wood grain and old varnish
+		p.ring(Vector2.ZERO, 70 + i * 48, 2, Color(0, 0, 0, 0.12), m.wheel_a + i, m.wheel_a + i + 4.4)
+	for i in n:
+		var a0: float = m.wheel_a + i * TAU / n
+		p.at(c)
+		p.ln(Vector2.ZERO, Vector2.from_angle(a0) * rad, 3, Color(0.06, 0.05, 0.045))
+		p.circ(Vector2.from_angle(a0) * (rad + 8), 5, Color(0.55, 0.55, 0.56))
+		draw_set_transform(c, a0 + PI / n)
+		var nm: String = Rooms.TWISTS[i].name
+		G.text(self, Vector2(rad - 18, 0), nm, mini(28, int(400.0 / nm.length()) + 6), SHEET if i % 5 != 1 else G.INK, 2)
+	p.at(c)
+	p.circ(Vector2.ZERO, 44, Color(0.24, 0.17, 0.1))
+	p.circ(Vector2.ZERO, 14, Color(0.5, 0.5, 0.5))
+	p.ln(Vector2(-8, -5), Vector2(8, 5), 3, Color(0.12, 0.12, 0.12))
+	p.at(c + Vector2(0, -rad - 14), sin(m.wheel_a * n * 1.0) * 0.12 * minf(1.0, m.wheel_v))
+	p.poly(PackedVector2Array([Vector2(-20, -50), Vector2(28, -50), Vector2(4, 34)]), Color(0, 0, 0, 0.5))
+	p.poly(PackedVector2Array([Vector2(-24, -54), Vector2(24, -54), Vector2(0, 30)]), Color(0.66, 0.62, 0.52))
+	p.end()
+	Props.tape(p, Vector2(960, 172), "the wheel of oh no", 50, -0.015)
+	if m.wheel_state == 0:
+		if fmod(t, 0.9) < 0.65:
+			_ui(Vector2(960, 1006), "SHOOT TO STOP THE WHEEL", 36)
+	elif m.wheel_state == 2:
+		var tw: Dictionary = Rooms.TWISTS[m.wheel_pick]
+		draw_set_transform(Vector2(960, 610), -0.02)
+		_paper(Rect2(-480, -100, 960, 200), SHEET, false)
+		_hand(Vector2(0, -28), tw.name.to_lower(), 60, RED_PEN, 1)
+		_hand(Vector2(0, 52), tw.desc.to_lower(), 27, PEN, 1)
+		draw_set_transform(Vector2.ZERO)
+
+
+## Local advertising. Shot on the same afternoon, in the same car park.
+func _ad() -> void:
+	var p = _pen
+	var ad: Dictionary = ADS[G.main.ad_i % ADS.size()]
+	var k: float = G.main.ad_t
+	for i in 27:
+		draw_rect(Rect2(0, i * 40, 1920, 41), ad.b.lerp(ad.b.darkened(0.55), i / 26.0))
+	p.at(Vector2(963, 336), 0.0, Vector2(3.4, 3.4))
+	p.ell(Vector2(4, 48), 64, 9, Color(0, 0, 0, 0.35))
+	p.o = 1.2
+	p.at(Vector2(960, 330), sin(t * 1.4) * 0.02, Vector2(3.4, 3.4))
+	match int(ad.icon):
+		0:
+			p.orbox(-26, -40, 52, 78, 4, ad.a)
+			p.eyes(Vector2(0, -8), 11, 9, Vector2.from_angle(t), true)
+			p.opoly(PackedVector2Array([Vector2(-20, 10), Vector2(20, 10), Vector2(14, 28), Vector2(-14, 28)]), Color(0.3, 0.0, 0.05))
+			for i in 5:
+				p.poly(PackedVector2Array([Vector2(-18 + i * 7.4, 10), Vector2(-11 + i * 7.4, 10), Vector2(-14.5 + i * 7.4, 17)]), Color.WHITE)
+		1:
+			p.orbox(-19, -36, 38, 72, 8, ad.a); p.txt(Vector2(0, -6), "GRUB", 15, G.INK); p.txt(Vector2(0, 12), "COLA", 14, G.PINK)
+			p.oln(Vector2(0, -36), Vector2(8 + sin(t * 8) * 6, -54), 8, Color(1.0, 0.8, 0.7))
+			p.circ(Vector2(9 + sin(t * 8) * 6, -56), 1.6, G.INK)
+		2:
+			p.oell(Vector2(0, 28), 46, 12, Color(1.0, 0.85, 0.5)); p.oln(Vector2(0, 24), Vector2(8, -18), 7, Color(0.5, 0.3, 0.15))
+			for i in 5:
+				p.oell(Vector2(8, -20) + Vector2.from_angle(PI + i * 0.78 + sin(t * 2) * 0.1) * 17, 14, 5, Color(0.2, 0.7, 0.3))
+			p.opoly(PackedVector2Array([Vector2(-52, 40), Vector2(-42, 14), Vector2(-30, 40)]), Color(0.5, 0.6, 0.7))
+		3:
+			for i in 4:
+				var o: Transform2D = p.sub(Vector2(-36 + i * 24, 0), sin(t * 4.0 + i) * 0.25)
+				p.orbox(-6, -20, 12, 44, 5, [Color(0.95, 0.7, 0.5), Color(0.5, 0.8, 0.5), Color(0.6, 0.6, 1.0), Color(0.8, 0.8, 0.85)][i]); p.oc(Vector2(0, -26), 9, [Color(0.95, 0.7, 0.5), Color(0.5, 0.8, 0.5), Color(0.6, 0.6, 1.0), Color(0.8, 0.8, 0.85)][i])
+				p.pop(o)
+		4:
+			p.orbox(-50, -4, 100, 28, 10, Color.WHITE); p.orbox(-46, -18, 30, 18, 8, ad.a); p.eyes(Vector2(10, 8), 10, 7, Vector2.from_angle(t * 0.6), true); p.txt(Vector2(36, -26 - fmod(t * 14, 16)), "Z", 18, ad.a)
+	p.end()
+	p.o = 3.5
+	draw_rect(Rect2(0, 590, 1920, 122), Color(0, 0, 0, 0.42))
+	G.text(self, Vector2(965, 656), ad.brand, 104, Color(0, 0, 0, 0.75))
+	G.text(self, Vector2(960, 650), ad.brand, 104, ad.a.lightened(0.3))
+	if k > 0.5:
+		_ui(Vector2(960, 776), ad.line, 42)
+	if k > 1.2:
+		_ui(Vector2(960, 842), ad.small, 24, Color(G.PAPER, 0.75))
+	G.text(self, Vector2(1890, 1044), "FIRE TO SKIP", 20, Color(1, 1, 1, 0.5), 2, 0, G.INK, G.font_cc)
+	G.text(self, Vector2(30, 1044), "PAID PROGRAMMING", 20, Color(1, 1, 1, 0.5), 0, 0, G.INK, G.font_cc)
+
+
+func _continue() -> void:
+	_dim(minf(0.66, G.main.st))
+	var left := clampi(9 - int(maxf(0.0, G.main.st - 1.0)), 0, 9)
+	draw_set_transform(Vector2(960, 560), 0.012)
+	_paper(Rect2(-450, -330, 900, 660))
+	G.text(self, Vector2(-400, -286), "FORM 27-B: RENEWAL OF CONTRACT", 25, G.INK, 0, 0, G.INK, G.font_ui)
+	draw_line(Vector2(-400, -262), Vector2(400, -262), G.INK, 2)
+	_hand(Vector2(-400, -200), "the contestant agrees to be shot at again.", 29)
+	_hand(Vector2(-400, -138), "cost: half their clout.", 29)
+	_hand(Vector2(-400, -76), "understudies left in the van: %d" % G.main.credits, 29)
+	G.text(self, Vector2(0, 74), str(left), 190, Color(RED_PEN, 0.9))
+	draw_line(Vector2(-400, 244), Vector2(180, 244), G.INK, 2)
+	G.text(self, Vector2(-400, 266), "SIGN HERE (FIRE)", 20, G.INK, 0, 0, G.INK, G.font_ui)
+	if fmod(t, 0.9) < 0.6:
+		_hand(Vector2(-396, 214), "x", 42, RED_PEN)
+	draw_set_transform(Vector2.ZERO)
+
+
+## Final invoice.
+func _over() -> void:
+	var p = _pen
+	var show = G.show
+	var k: float = G.main.st
+	var won: bool = G.main.won
+	_dim(minf(0.7, k))
+	var e := 1.0 - pow(1.0 - minf(1.0, k * 2.0), 3.0)
+	var o := Vector2(960, lerpf(1700, 590, e))
+	draw_set_transform(o, -0.008)
+	_paper(Rect2(-620, -440, 1240, 880))
+	G.text(self, Vector2(-570, -400), "OVERKILL O'CLOCK  /  FINAL STATEMENT", 24, G.INK, 0, 0, G.INK, G.font_ui)
+	G.text(self, Vector2(570, -400), "NOT A RECEIPT", 24, G.INK, 2, 0, G.INK, G.font_ui)
+	draw_line(Vector2(-570, -376), Vector2(570, -376), G.INK, 2.5)
+	_hand(Vector2(0, -318), "congratulations, it's your problem now" if won else "thanks for playing. mind the body.", 46, RED_PEN if not won else PEN, 1)
+	var counts := {}
+	for id in show.prizes:
+		counts[id] = counts.get(id, 0) + 1
+	var i := 0
+	for id in counts:
+		if k < 0.6 + i * 0.18:
+			break
+		var q := Vector2(-560.0 if i % 2 == 0 else 20.0, -222.0 + (i / 2) * 72.0)
+		var pic: Vector2 = o + q + Vector2(26, 0)
+		p.at(pic, 0.0, Vector2(0.8, 0.8))
+		Props.prize(p, id)
+		draw_set_transform(o, -0.008)
+		_hand(q + Vector2(62, 0), Show.PRIZES[id][0].to_lower(), 17)
+		_hand(q + Vector2(530, 0), "x%d" % counts[id], 22, RED_PEN, 2)
+		i += 1
+	if counts.is_empty():
+		_hand(Vector2(0, -130), "prizes: none. not even the duck.", 32, PEN, 1)
+	draw_line(Vector2(-570, 90), Vector2(570, 90), G.INK, 2)
+	G.text(self, Vector2(-560, 150), "TOTAL CLOUT", 30, G.INK, 0, 0, G.INK, G.font_ui)
+	G.text(self, Vector2(560, 150), G.commas(show.clout), 82, G.INK, 2)
+	_hand(Vector2(0, 236), "%d dismissed  /  best run %d  /  %d strikes  /  reached round %d" % [show.kills, show.best_combo, show.strikes_taken, G.main.round_i + 1], 24, PEN, 1)
+	if G.main.new_hi:
+		Props.tape(p, o + Vector2(-190, 154), "station record", 25, -0.05, Color(0.86, 0.74, 0.36), RED_PEN)
+		draw_set_transform(o, -0.008)
+	if k > 2.0:
+		_hand(Vector2(0, 322), "fire: " + ("syndication (it never ends)" if won else "back to the green room"), 32, Color(RED_PEN, 0.65 + 0.35 * sin(t * 4.0)), 1)
+		if won:
+			_hand(Vector2(0, 376), "esc: retire", 24, PEN, 1)
+	draw_set_transform(Vector2.ZERO)
+
+
+## Clipboard.
+func _panel(title: String, h: float) -> float:
+	_dim(0.66)
+	var y := 540.0 - h * 0.5
+	draw_rect(Rect2(462, y - 18, 1000, h + 42), Color(0, 0, 0, 0.5))
+	draw_rect(Rect2(452, y - 28, 1000, h + 42), Color(0.27, 0.18, 0.105))
+	_paper(Rect2(480, y, 944, h), SHEET, false)
+	_pen.rbox(850, y - 48, 220, 44, 6, Color(0.42, 0.43, 0.44))
+	_pen.rbox(880, y - 62, 160, 30, 8, Color(0.33, 0.34, 0.35))
+	_hand(Vector2(960, y + 50), title.to_lower(), 44, RED_PEN, 1)
+	draw_line(Vector2(530, y + 88), Vector2(1370, y + 88), Color(G.INK, 0.5), 2)
+	return y + 92.0
+
+
+func _row(y: float, on: bool, left_s: String, right_s: String) -> void:
+	if on:  # highlighter pen
+		draw_rect(Rect2(516, y - 24, 880, 48), Color(0.86, 0.72, 0.2, 0.55))
+	_hand(Vector2(540, y), left_s.to_lower(), 28, PEN)
+	_hand(Vector2(1372, y), right_s.to_lower(), 28, RED_PEN if on else PEN, 2)
+
+
+func _settings() -> void:
+	var y := _panel("SETTINGS", 640)
+	var s: Dictionary = G.settings
+	var rows := [["MUSIC", "< %d%% >" % int(s.music * 100)], ["SOUND EFFECTS", "< %d%% >" % int(s.sfx * 100)], ["HOST'S VOICE (SPOKEN)", "ON" if s.voice else "OFF"],
+		["SCREEN SHAKE", "< %d%% >" % int(s.shake * 100)], ["BRIGHT FLASHES", "ON" if s.flash else "OFF"], ["FILM GRAIN", "ON" if s.crt else "OFF"], ["FULLSCREEN", "ON" if s.fullscreen else "OFF"], ["BACK", ""]]
+	for i in rows.size():
+		_row(y + 48 + i * 62, G.main.panel_i == i, rows[i][0], rows[i][1])
+
+
+func _pause() -> void:
+	if G.main.panel == "settings":
+		_settings()
+		return
+	if G.main.panel == "how":
+		_how()
+		return
+	var y := _panel("PLEASE STAND BY", 390)
+	for i in 4:
+		_row(y + 56 + i * 64, G.main.panel_i == i, ["BACK TO THE CARNAGE", "SETTINGS", "HOW TO SURVIVE", "QUIT TO TITLE"][i], "")
+
+
+func _how() -> void:
+	var y := _panel("HOW TO SURVIVE", 800)
+	var L := [["move", "WASD", "Left stick"], ["aim and fire", "Mouse, or arrow keys", "Right stick"], ["dash (through bullets)", "Space / right mouse", "RB or A"], ["showstopper (the star)", "E or Q", "LB or RT"], ["pause", "Esc or P", "Start"]]
+	G.text(self, Vector2(900, y + 28), "KEYBOARD + MOUSE", 21, G.INK, 0, 0, G.INK, G.font_ui)
+	G.text(self, Vector2(1190, y + 28), "GAMEPAD", 21, G.INK, 0, 0, G.INK, G.font_ui)
+	for i in L.size():
+		_hand(Vector2(530, y + 76 + i * 46), L[i][0], 25, RED_PEN)
+		G.text(self, Vector2(900, y + 76 + i * 46), L[i][1], 24, G.INK, 0, 0, G.INK, G.font_ui)
+		G.text(self, Vector2(1190, y + 76 + i * 46), L[i][2], 24, G.INK, 0, 0, G.INK, G.font_ui)
+	var tips := ["Kills wind the clock. When it strikes twelve, it's Overkill O'Clock:", "x10 clout, infinite ammo, and everything you kill explodes.", "Taking a hit is a strike and winds the clock back. Three strikes costs a life.", "TV sets are full of TNT. Buzzers explode near anyone, including their friends.", "Two contestants: P1 on keyboard + mouse, P2 on gamepad (or two gamepads)."]
+	for i in tips.size():
+		G.text(self, Vector2(952, y + 340 + i * 48), tips[i], 23, G.INK if i > 1 else RED_PEN, 1, 0, G.INK, G.font_ui)
+	_hand(Vector2(952, y + 636), "fire or esc to go back", 27, PEN, 1)

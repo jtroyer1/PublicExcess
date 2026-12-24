@@ -1,0 +1,50 @@
+# Overkill O'Clock
+
+A twin-stick arena shooter about a deadly TV game show with no budget, broadcast live from a condemned
+furniture warehouse. Clear the room, grab the prizes, survive the host.
+
+An original homage to the arcade room-clearers of the early nineties. Everything on screen is built in code and every sound is
+synthesised at start-up: there are no asset files.
+
+## Play
+
+Double-click `play.bat`, or open the folder in Godot 4.8 and press F5.
+
+| | Keyboard + mouse | Gamepad |
+|---|---|---|
+| Move | WASD | Left stick |
+| Aim and fire | Mouse + left button, or arrow keys | Right stick |
+| Dash (through bullets) | Space or right button | RB or A |
+| Showstopper | E or Q | LB or RT |
+| Pause | Esc or P | Start |
+| Fullscreen | F11 | |
+
+Two contestants: player 1 on keyboard and mouse, player 2 on a gamepad, or two gamepads.
+
+## The show
+
+- Kills wind the studio clock. At twelve it is **Overkill O'Clock**: ten seconds of x10 clout, endless ammo, and everything you kill explodes.
+- A hit is a strike, and winds the clock back. Three strikes costs a life.
+- 15 rounds in 3 acts with 4 bosses, then endless syndication.
+- 17 kinds of enemy, 10 pick-up weapons, 3 showstoppers, 6 power-ups, 8 prizes, bonus challenges, and the Wheel of Oh No between rounds.
+- The host is spoken with the system's text-to-speech voice. Turn it off in Settings, along with shake, flashes and film grain.
+
+## Where things are
+
+| | |
+|---|---|
+| `scripts/main.gd` | running order and menus |
+| `scripts/world.gd` | the simulation (2D): spawning, shots, hazards, pick-ups |
+| `scripts/studio.gd` | the 3D set, lighting and actors that mirror the simulation |
+| `scripts/kit.gd` | every costume, prop and boss, built from primitives |
+| `scripts/rooms.gd` | rounds, enemy mixes, wheel twists |
+| `scripts/show.gd` | host, clock, challenges, prizes, chat |
+| `scripts/sfx.gd` | synthesised sound and music |
+
+## Tests
+
+```
+tools/godot/Godot_v4.8-stable_win64_console.exe --headless --path . res://tests/check.tscn   # every script and shader loads
+tests/run.sh input --input --secs=120                                                       # keyboard, mouse, gamepad, menus
+tests/run.sh demo --round=5 --secs=60 --god                                                 # a bot plays; screenshots go to shots/
+```
