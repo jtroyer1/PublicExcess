@@ -40,15 +40,22 @@ func _ready() -> void:
 	add_child(_board)
 
 
-var _tv_t := 1.0
-var _tv_dur := 0.0
+const TV_TOP := -260.0
+const TV_LOW := 362.0
+var _tv_t := 0.0      # since it came down
+var _tv_hold := 0.0   # how long it still has to stay
+var _tv_y := TV_TOP
+var _tv_v := 0.0
+var _tv_rot := 0.0
+var _tv_w := 0.0
+var _tv_landed := false
 var _tv_x := 1692.0
 
 
 func update(dt: float) -> void:
 	t += dt
 	if not G.main.paused:
-		_tv_t += dt
+		_tv_move(dt)
 	if banners.size() > 0:
 		banners[0].t += dt
 		if banners[0].t > banners[0].dur:
@@ -63,8 +70,12 @@ func update(dt: float) -> void:
 
 ## The host insists on being seen: an old set winched down from the rafters, on the side with less going on.
 func popdown(dur: float) -> void:
-	if _tv_t >= _tv_dur:  # already up there? just stay
+	if _tv_y <= TV_TOP:  # otherwise it is already out: stop it wherever it is and send it back down
 		_tv_t = 0.0
+		_tv_v = 0.0
+		_tv_rot = 0.09 * (1.0 if randf() < 0.5 else -1.0)
+		_tv_w = 0.0
+		_tv_landed = false
 		_tv_x = 1692.0
 		if G.main.state == G.main.S.PLAY and G.world.players.size() > 0:
 			var x := 0.0
@@ -72,25 +83,47 @@ func popdown(dur: float) -> void:
 				x += G.to_screen(pl.pos).x / G.world.players.size()
 			_tv_x = 1692.0 if x < 960.0 else 228.0
 		Sfx.play("toss", -5, 0.5)
-	_tv_dur = _tv_t + dur + 0.55
+	_tv_hold = dur + 0.5
+
+
+## It falls, the chains go taut, it bounces and swings. Then somebody turns the handle the other way.
+func _tv_move(dt: float) -> void:
+	_tv_hold -= dt
+	if _tv_hold <= 0.0 and _tv_y <= TV_TOP:
+		return
+	_tv_t += dt
+	var left := minf(dt, 0.1)
+	while left > 0.0:  # small steps, so a slow frame cannot throw it through the floor
+		var h := minf(left, 0.008)
+		left -= h
+		if _tv_hold > 0.0:
+			_tv_v += 4200.0 * h
+			_tv_y += _tv_v * h
+			if _tv_y > TV_LOW:
+				_tv_y = TV_LOW
+				if not _tv_landed:
+					_tv_landed = true
+					_tv_w += 0.55 * signf(_tv_rot + 0.001)
+					Sfx.play("bowl", -7, 1.5)
+				_tv_v = -_tv_v * 0.3 if _tv_v > 160.0 else 0.0
+		else:
+			_tv_v = maxf(_tv_v - 5200.0 * h, -1500.0)
+			_tv_y = maxf(TV_TOP, _tv_y + _tv_v * h)
+		_tv_w += (-34.0 * _tv_rot - 2.0 * _tv_w) * h
+		_tv_rot += _tv_w * h
 
 
 func _tv() -> void:
-	if _tv_t >= _tv_dur:
+	if _tv_y <= TV_TOP:
 		return
 	var p = _pen
-	var k := minf(1.0, _tv_t / 0.38)
-	var drop := k * k
-	if k >= 1.0:  # the winch has no brakes
-		drop = 1.0 - 0.06 * absf(sin((_tv_t - 0.38) * 11.0)) * exp(-(_tv_t - 0.38) * 5.0)
-	drop *= 1.0 - pow(clampf((_tv_t - _tv_dur + 0.4) / 0.4, 0.0, 1.0), 2.0)
-	var c := Vector2(_tv_x, lerpf(-260.0, 362.0, drop))
-	var rot := -0.018 + 0.06 * sin(_tv_t * 4.6) * exp(-_tv_t * 1.1)
+	var rot := _tv_rot - 0.012
+	var c := Vector2(_tv_x - _tv_rot * 150.0, _tv_y)
 	for sx in [-120.0, 120.0]:
 		var foot := c + Vector2(sx, -168).rotated(rot)
 		var y := foot.y
 		while y > -10.0:  # chain
-			p.at(Vector2(lerpf(c.x + sx, foot.x, clampf(y / maxf(foot.y, 1.0), 0.0, 1.0)), y))
+			p.at(Vector2(lerpf(_tv_x + sx, foot.x, clampf(y / maxf(foot.y, 1.0), 0.0, 1.0)), y))
 			p.rbox(-4, -9, 8, 18, 4, Color(0.09, 0.085, 0.08))
 			p.rbox(-2, -6, 4, 12, 2, Color(0.4, 0.38, 0.34))
 			y -= 15.0
@@ -105,7 +138,7 @@ func _tv() -> void:
 	var scr := Rect2(-186, -143, 320, 256)
 	draw_texture_rect(G.stage.host_vp.get_texture(), scr, false)
 	var fuzz := clampf(1.0 - (_tv_t - 0.3) * 2.6, 0.0, 1.0)
-	if fuzz > 0.0 or fmod(_tv_t, 2.3) < 0.07:  # nobody has adjusted the aerial since 1987
+	if fuzz > 0.0 or fmod(_tv_t, 3.7) < 0.05:  # nobody has adjusted the aerial since 1987
 		for i in 26:
 			var g := randf()
 			draw_rect(Rect2(scr.position.x, scr.position.y + i * scr.size.y / 26.0, scr.size.x, scr.size.y / 26.0 + 1.0), Color(g, g, g, maxf(fuzz, 0.3) * randf_range(0.5, 1.0)))

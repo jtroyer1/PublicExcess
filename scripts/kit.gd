@@ -673,7 +673,7 @@ func _more(n: String, v: int, skin: Color) -> void:
 			on(5); mat(0.55, 0.3); cyl(Vector3(0, 1.73, -0.2), Vector3(0, 1.73, 0.14), 0.17, 0.2, Color(0.12, 0.12, 0.125)); cyl(Vector3(0, 1.73, 0.12), Vector3(0, 1.73, 0.17), 0.215, 0.215, Color(0.2, 0.2, 0.21))
 			for i in 4:  # barn doors
 				xf = Transform3D(Basis(Vector3(0, 0, 1), i * PI * 0.5), Vector3(0, 1.73, 0.17)); box(Vector3(0, 0.27, 0.08), Vector3(0.34, 0.2, 0.012), BLACK, Vector3(0.8, 0, 0)); xf = Transform3D.IDENTITY
-			mat(1.0); ball(Vector3(0, 1.97, -0.04), Vector3(0.2, 0.09, 0.2), Color(0.32, 0.15, 0.06)); ball(Vector3(0.05, 2.04, 0.06), Vector3(0.19, 0.11, 0.13), Color(0.36, 0.17, 0.07)); ball(Vector3(0, 1.68, -0.24), Vector3(0.17, 0.3, 0.07), Color(0.32, 0.15, 0.06)); mat(0.8); box(Vector3(0, 1.66, 0.185), Vector3(0.16, 0.022, 0.02), Color(0.1, 0.06, 0.04))
+			mat(1.0); ball(Vector3(0, 1.97, -0.04), Vector3(0.2, 0.09, 0.2), Color(0.32, 0.15, 0.06)); ball(Vector3(0.05, 2.04, 0.06), Vector3(0.19, 0.11, 0.13), Color(0.36, 0.17, 0.07)); ball(Vector3(0, 1.68, -0.24), Vector3(0.17, 0.3, 0.07), Color(0.32, 0.15, 0.06));
 		"lens": mat(0.1); cyl(Vector3(0, 0, 0), Vector3(0, 0, 0.012), 0.19, 0.19, Color.WHITE)
 		"foamhand":
 			mat(1.0); var f := Color(0.82, 0.79, 0.7); ball(Vector3(0, 0, 0), Vector3(0.4, 0.42, 0.2), f)

@@ -62,7 +62,17 @@ var _set: Node3D
 var _gates: Array = []
 var _aud: Array[ShaderMaterial] = []
 var _applause: Array[Label3D] = []
-var _talk := 0.0
+var _talk := 0.0       # how open his mouth is
+var _speaking := 0.0
+var _loudest := -30.0
+var _gest: Vector4 = GESTURES[0]
+var _gest_to: Vector4 = GESTURES[0]
+var _gest_t := 0.0
+var _turn := 0.0
+var _turn_to := 0.0
+var _lean := 0.0
+var _blink := 2.0
+var _felt = null
 var _flick := 1.0
 var _flick_t := 3.0
 var hand_font: Font
@@ -478,17 +488,85 @@ func update(dt: float) -> void:
 		g[1].scale = Vector3(1.0 - o * 0.78, 1, 1)
 		g[1].position.x = -0.42 * o
 	# the host
-	var loud: float = clampf((AudioServer.get_bus_peak_volume_left_db(AudioServer.get_bus_index("Host"), 0) + 34.0) / 30.0, 0.0, 1.0)
-	_talk = maxf(loud, move_toward(_talk, 0.0, dt * 7.0))
-	var talk := _talk
-	lens_mat.emission_energy_multiplier = 0.12 + 0.75 * talk
-	_host.set_instance_shader_parameter("anim", Vector4(t, 0.0, 0.04 * sin(t * 1.7), 0.35 * sin(t * 0.9)))
-	_host.set_instance_shader_parameter("arms", Vector4(-0.5 - 1.1 * talk, -0.4 - 0.5 * talk, -1.3, -1.1))
-	_host_lens.rotation.y = 0.35 * sin(t * 0.9)
-	_host_lens.position = Vector3(sin(0.35 * sin(t * 0.9)) * 0.172, 1.73, 0.172)
+	_animate_host(dt)
 	marks.queue_redraw()
 	_sync(dt)
 	_update_bodies(dt)
+
+
+const GESTURES := [Vector4(-0.5, -0.4, -1.3, -1.2), Vector4(-1.35, -0.45, -1.0, -1.3), Vector4(-0.5, -1.35, -1.4, -0.9), Vector4(-1.15, -1.15, -1.1, -1.1), Vector4(-0.8, -0.8, -1.7, -1.7), Vector4(-1.6, -0.7, -0.6, -1.5)]
+
+
+## The mouth follows the recording, relative to how loud he has been lately. Hands and head move on their own, slower clock.
+func _animate_host(dt: float) -> void:
+	var db := AudioServer.get_bus_peak_volume_left_db(AudioServer.get_bus_index("Host"), 0)
+	_loudest = maxf(maxf(db, -30.0), _loudest - 9.0 * dt)
+	var open: float = clampf((db - _loudest + 7.5) / 6.5, 0.0, 1.0) if db > -38.0 else 0.0
+	_talk = lerpf(_talk, open, 1.0 - exp(-dt * (32.0 if open > _talk else 16.0)))
+	_speaking = move_toward(_speaking, 1.0 if db > -38.0 else 0.0, dt * (6.0 if db > -38.0 else 1.6))
+	_gest_t -= dt
+	if _gest_t <= 0.0:
+		_gest_t = randf_range(0.55, 1.15)
+		_gest_to = GESTURES[randi_range(1, GESTURES.size() - 1)] if _speaking > 0.4 else GESTURES[0]
+		_turn_to = randf_range(-0.34, 0.34) * (1.0 if _speaking > 0.4 else 0.5)
+	_gest = _gest.lerp(_gest_to, 1.0 - exp(-dt * 7.5))
+	_turn = lerpf(_turn, _turn_to, 1.0 - exp(-dt * 5.0))
+	_lean = lerpf(_lean, 0.03 + 0.07 * _talk * _speaking + 0.02 * sin(t * 1.7), 1.0 - exp(-dt * 9.0))
+	_blink = _blink - dt if _blink > 0.0 else randf_range(1.4, 4.0)
+	lens_mat.emission_energy_multiplier = lerpf(lens_mat.emission_energy_multiplier, 0.4 + 0.3 * _speaking, 1.0 - exp(-dt * 8.0))
+	_host.set_instance_shader_parameter("anim", Vector4(0.0, 0.0, _lean, _turn))
+	_host.set_instance_shader_parameter("arms", _gest)
+	_host.position.y = 0.012 * _talk
+	_host_lens.transform = _head(_lean, _turn)
+	_emote(_host_lens)
+
+
+## Where the front of his head is, by the same sums the puppet shader does.
+func _head(lean: float, turn: float) -> Transform3D:
+	var hip := Vector3(0, 0.92, 0)
+	return Transform3D(Basis(Vector3.RIGHT, lean), hip) * Transform3D(Basis(Vector3.UP, turn), -hip) * Transform3D(Basis.IDENTITY, Vector3(0, 1.73, 0.174))
+
+
+## Felt features, glued to the lamp.
+func _emote(lens: MeshInstance3D) -> void:
+	if lens.get_child_count() == 0:
+		if _felt == null:
+			_felt = [_flat(Color(0.05, 0.035, 0.03)), _flat(Color(0.30, 0.03, 0.04)), _flat(Color(0.75, 0.72, 0.62)), _flat(Color(0.20, 0.085, 0.03))]
+		for q in [[true, 0], [true, 0], [false, 3], [false, 3], [true, 1], [false, 2], [true, 3], [true, 3]]:  # eyes, brows, mouth, teeth, moustache
+			var m := MeshInstance3D.new()
+			if q[0]:
+				var sp := SphereMesh.new()
+				sp.radius = 0.5
+				sp.height = 1.0
+				m.mesh = sp
+			else:
+				var bx := BoxMesh.new()
+				m.mesh = bx
+			m.material_override = _felt[q[1]]
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			lens.add_child(m)
+	var shut := 0.12 if _blink < 0.11 else 1.0
+	var up := 0.022 * _talk
+	for i in 2:
+		var sd := -1.0 if i == 0 else 1.0
+		_bit(lens, i, Vector3(0.066 * sd, 0.05, 0.016), Vector3(0.036, 0.058 * shut, 0.012))
+		_bit(lens, 2 + i, Vector3(0.068 * sd, 0.104 + up, 0.018), Vector3(0.07, 0.017, 0.012), (-0.12 - 0.3 * _talk) * sd)
+		_bit(lens, 6 + i, Vector3(0.036 * sd, -0.022 + up * 0.25, 0.024), Vector3(0.088, 0.032, 0.016), -0.22 * sd)
+	var h := 0.012 + 0.088 * _talk
+	var w := 0.118 - 0.034 * _talk
+	_bit(lens, 4, Vector3(0, -0.05 - h * 0.5, 0.016), Vector3(w, h, 0.012))
+	_bit(lens, 5, Vector3(0, -0.056 - h * 0.12, 0.022), Vector3(w * 0.62, h * 0.2, 0.006))
+
+
+func _bit(lens: Node3D, i: int, pos: Vector3, size: Vector3, roll := 0.0) -> void:
+	lens.get_child(i).transform = Transform3D(Basis(Vector3.BACK, roll) * Basis.from_scale(size), pos)
+
+
+func _flat(c: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.roughness = 1.0
+	return m
 
 
 func _rec(o, key: String, sub_mat: Material = null) -> Rec:
@@ -815,7 +893,10 @@ func _boss(e, _dt: float) -> void:
 			r.node.scale = Vector3.ONE * 1.62
 			r.ph = e.t * 6.0
 			_pose(r, 0.35, 0.06, Vector4(-0.7 - 1.6 * e.mouth, -0.7 - 1.4 * e.mouth, -0.8, -0.8), hurt * 0.9, e.flash * 0.35)
-			_kid(r, "lens", "lens", Vector3(0, 1.73, 0.172)).material_override = lens_mat
+			var lens := _kid(r, "lens", "lens", Vector3.ZERO)
+			lens.material_override = lens_mat
+			lens.transform = _head(0.06, 0.0)
+			_emote(lens)
 			return
 		"hand":
 			var fist: bool = e.state >= 1 and e.atk == 0
