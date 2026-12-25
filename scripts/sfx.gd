@@ -24,7 +24,7 @@ var _dip := 0.0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	for b in ["Music", "Sfx", "Host"]:
+	for b in ["Music", "Sfx", "Host", "Crowd"]:
 		AudioServer.add_bus()
 		var i := AudioServer.bus_count - 1
 		AudioServer.set_bus_name(i, b)
@@ -65,6 +65,20 @@ func _ready() -> void:
 	hl.ceiling_db = -1.0
 	hl.pre_gain_db = 7.0
 	AudioServer.add_bus_effect(hb, hl)
+	# the audience does not have a microphone, they are just near one
+	var cb := AudioServer.get_bus_index("Crowd")
+	var ch := AudioEffectHighPassFilter.new()
+	ch.cutoff_hz = 160.0
+	AudioServer.add_bus_effect(cb, ch)
+	var cr := AudioEffectReverb.new()
+	cr.room_size = 0.5
+	cr.wet = 0.1
+	cr.dry = 1.0
+	AudioServer.add_bus_effect(cb, cr)
+	var cl := AudioEffectHardLimiter.new()
+	cl.ceiling_db = -2.0
+	cl.pre_gain_db = 6.0
+	AudioServer.add_bus_effect(cb, cl)
 	AudioServer.add_bus_effect(0, AudioEffectHardLimiter.new())
 	for i in 28:
 		var p := AudioStreamPlayer.new()
@@ -87,7 +101,7 @@ func _exit_tree() -> void:
 
 
 func apply_volume() -> void:
-	for b in [["Music", G.settings.music], ["Sfx", G.settings.sfx], ["Host", G.settings.host]]:
+	for b in [["Music", G.settings.music], ["Sfx", G.settings.sfx], ["Host", G.settings.host], ["Crowd", G.settings.host]]:
 		var i := AudioServer.get_bus_index(b[0])
 		AudioServer.set_bus_volume_db(i, linear_to_db(maxf(b[1], 0.0001)))
 		AudioServer.set_bus_mute(i, b[1] <= 0.01)
@@ -135,6 +149,9 @@ func play(n: String, db := 0.0, p := 1.0, jitter := 0.06) -> void:
 	if now - int(_last.get(n, -1000)) < 38:
 		return
 	_last[n] = now
+	if n in ["applause", "cheer", "laugh", "gasp", "boo"]:  # somebody holds up the matching card
+		G.show.cue = n
+		G.show.cue_t = maxf(G.show.cue_t, 1.8)
 	var a := _pool[_next]
 	_next = (_next + 1) % _pool.size()
 	a.stream = bank[n]

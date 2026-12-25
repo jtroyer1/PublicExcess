@@ -38,6 +38,7 @@ const LINES := {
 	"exit": ["Pick a door! Any door! They're all terrible!", "Choose your exit! I can't! I'm under contract!", "Which way now? Don't ask me! I came in through a window!"],
 	"exitslow": ["Too slow! I've picked one for you! You're welcome!"],
 	"lastdoor": ["One door left! It's the big one! It was lovely knowing you!"],
+	"bit": ["Give it up for our live studio audience! Eleven dollars an hour!", "Is everybody having a good time?", "Let me hear you scream!", "Are you ready for more?", "Who's your favorite host?", "Look at those smiling faces!", "Clap if you love me! Clap if you're being held here!", "One more time! With feeling!", "You've been a wonderful crowd!", "I love you people!"],
 	"syndication": ["It's a rerun, folks! Just like my career!", "You thought it was over? Welcome to syndication, baby! It never ends!", "Another night! Another body count! Let's go again!"],
 }
 const NAMES := ["xX_popcorn_Xx", "gran_of_doom", "bleachers_bob", "LaserTina", "dave_unit9", "notarobot_4", "mildly_haunted", "couchgoblin", "SnackLord", "ad_break_enjoyer", "kevin?", "judge_mental", "MoistCritter", "stage_mum_99", "voidwatcher"]
@@ -47,6 +48,24 @@ const CHAT := {
 	"hurt": ["F", "skill issue", "OOF", "walk it off champ", "my gran dodges better and she's a ghost", "that looked expensive"],
 	"over": ["OVERKILL OVERKILL OVERKILL", "IT'S TIME", "AAAAAAAAA", "THE CLOCK THE CLOCK", "goodbye eardrums"],
 }
+
+# The audience is hired by the hour. What they say back to a "bit" ("!" = the only sincere applause of the night)...
+const REPLY := {
+	"Give it up for our live studio audience! Eleven dollars an hour!": "Woo.",
+	"Is everybody having a good time?": "Contractually.",
+	"Let me hear you scream!": "That's extra.",
+	"Are you ready for more?": "When do we eat?",
+	"Who's your favorite host?": "Who's asking?",
+	"Look at those smiling faces!": "This is just my face.",
+	"Clap if you love me! Clap if you're being held here!": "!",
+	"One more time! With feeling!": "Feeling costs double.",
+	"You've been a wonderful crowd!": "Can we go now?",
+	"I love you people!": "The agency loves you too.",
+}
+# ...and what they come out with on their own. Recorded by voice/make.py --crowd
+const HECKLE := ["Woo.", "Yay.", "Hooray, I guess.", "Is it lunch yet?", "I was told there would be sandwiches.", "My parking runs out at nine.", "Some of it got on me.", "I'm only here for the eleven dollars.", "Is that real blood?", "Do we still get paid if we die?", "I had an audition today.", "He owes me money."]
+# which cue card goes up after he has said something of each kind
+const CARD := {"title": "applause", "start": "applause", "kill": "laugh", "death": "gasp", "strike": "gasp", "clear": "applause", "low": "boo", "chlose": "boo", "chwin": "applause", "over": "boo", "win": "applause", "prize": "gasp"}
 
 var clock := 0.0            # 0..12; at twelve, all hell
 var overkill := 0.0
@@ -70,9 +89,18 @@ var excitement := 0.0
 var _host: AudioStreamPlayer
 var _bags := {}
 var _queue: Array = []   # [line or key, priority, seconds until it is old news]
-const POPDOWN := ["title", "start", "clear", "death", "boss", "win", "over", "special"]   # and anything of priority 3
+const POPDOWN := ["title", "start", "clear", "death", "boss", "win", "over", "special", "bit"]   # and anything of priority 3
 var cuts := 0            # times he was interrupted; the tests expect none
 var _quip := 5.0
+var _gap := 0.0          # he is breathing; nothing new until this runs out
+var _rest := 9.0         # since he last finished
+var _said := ""          # key of the line in progress
+var _bit_cd := 14.0
+var _soon: Array = []    # [seconds, what to do]
+var _crowd: AudioStreamPlayer
+var cue := "applause"    # what the studio signs say, and for how long
+var cue_t := 0.0
+var heckle := {}         # {text, pos, t, dur}
 var _chat_t := 0.0
 var _low := 0.0
 
@@ -82,6 +110,10 @@ func _ready() -> void:
 	_host.bus = "Host"
 	_host.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(_host)
+	_crowd = AudioStreamPlayer.new()
+	_crowd.bus = "Crowd"
+	_crowd.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(_crowd)
 
 
 func reset() -> void:
@@ -106,9 +138,9 @@ func mult() -> int:
 
 
 ## Host line. pri 0 chatter, 1 normal, 2 important, 3 must be heard. He always finishes a sentence:
-## 2 and 3 wait their turn, anything less is dropped if he is busy.
+## 2 and 3 wait their turn, anything less is dropped if he is busy or has only just stopped.
 func say(key: String, pri := 1) -> void:
-	if cap_t > 0.0:
+	if cap_t > 0.0 or _gap > 0.0 or (pri < 2 and _rest < 5.0):
 		_enqueue(key, pri)
 	else:
 		_speak(key, pri)
@@ -120,7 +152,9 @@ func raw_say(s: String, pri := 1) -> void:
 
 func _enqueue(key: String, pri: int) -> void:
 	if pri >= 2:
-		_queue.append([key, pri, 14.0 if pri == 3 else 5.0])
+		_queue.append([key, pri, 18.0 if pri == 3 else 8.0])
+	if pri == 3 and not _crowd.playing and cap_t <= 0.0:
+		_gap = minf(_gap, 1.3)
 
 
 ## Forget a line that has not been said yet and no longer makes sense.
@@ -168,18 +202,75 @@ func _speak(key: String, pri: int) -> void:
 			Sfx.duck(cap_dur)
 	cap_t = cap_dur
 	cap_pri = pri
+	_said = key
+	if G.args.has("bot"):
+		print("SAY %.1f for %.1f (rested %.1f) %s" % [G.hud.t, cap_dur, _rest, s])
 	if pri == 3 or key in POPDOWN:
 		G.hud.popdown(cap_dur)
 
 
 func _process(_dt: float) -> void:
 	_host.stream_paused = G.main.paused
+	_crowd.stream_paused = G.main.paused
 
 
 func hush() -> void:
 	_queue.clear()
+	_soon.clear()
+	heckle = {}
+	_gap = 0.0
+	_crowd.stop()
 	cap_t = 0.0
 	_host.stop()
+
+
+## He has stopped talking. The floor is open.
+func _line_done() -> void:
+	_rest = 0.0
+	_gap = randf_range(2.8, 4.0)
+	if REPLY.has(caption):
+		var back: String = REPLY[caption]
+		G.hud.popdown(2.4)
+		if back == "!":
+			_card("cheer", 0.3, -1.0)
+			_gap = 3.4
+		else:
+			_card("applause", 0.1, -99.0)  # the card goes up. nothing happens
+			_soon.append([0.9, heckled.bind(back)])
+			_gap = 3.4 + back.length() * 0.05
+	elif overkill <= 0.0 and randf() < 0.55:
+		_card(CARD.get(_said, ["applause", "laugh"].pick_random()), 0.25, -10.0)
+		if randf() < 0.45 and _queue.is_empty():
+			_soon.append([1.5, heckled.bind(HECKLE.pick_random())])
+			_gap += 2.0
+
+
+## Up goes the card; after a moment to read it, so does the noise.
+func _card(kind: String, delay: float, db: float) -> void:
+	_soon.append([delay, func():
+		cue = kind
+		cue_t = 2.4])
+	if db > -50.0:
+		_soon.append([delay + 0.45, func(): Sfx.play(kind, db, 0.97)])
+
+
+## One of the extras has something to say.
+func heckled(s: String) -> void:
+	if G.args.has("bot"):
+		print("CROWD %.1f %s" % [G.hud.t, s])
+	var all: Array = []  # same casting as voice/make.py: in order, four at a time
+	for x in REPLY.values() + HECKLE:
+		if x != "!" and not all.has(x):
+			all.append(x)
+	heckle = {"text": s, "t": 0.0, "dur": 1.6 + s.length() * 0.05, "who": 9 if s in ["Woo.", "Yay."] else all.find(s) % 4}
+	var f := "res://voice/%s.ogg" % ("crowd:" + s).md5_text().left(10)
+	if G.settings.host > 0.01 and FileAccess.file_exists(f):
+		_crowd.stream = AudioStreamOggVorbis.load_from_file(f)
+		_crowd.play()
+		heckle.dur = maxf(heckle.dur, _crowd.stream.get_length() + 0.7)
+		_gap = maxf(_gap, _crowd.stream.get_length() + 1.1)
+		Sfx.duck(_crowd.stream.get_length())
+	G.hud.popdown(heckle.dur)
 
 
 func chatter(kind: String, n := 1) -> void:
@@ -190,11 +281,27 @@ func chatter(kind: String, n := 1) -> void:
 
 
 func update(dt: float) -> void:
-	cap_t = maxf(0.0, cap_t - dt)
+	if cap_t > 0.0:
+		cap_t = maxf(0.0, cap_t - dt)
+		if cap_t <= 0.0:
+			_line_done()
+	else:
+		_gap -= dt
+		_rest += dt
+	cue_t -= dt
+	for q in _soon:
+		q[0] -= dt
+	for q in _soon.filter(func(x): return x[0] <= 0.0):
+		q[1].call()
+	_soon = _soon.filter(func(x): return x[0] > 0.0)
+	if heckle:
+		heckle.t += dt
+		if heckle.t > heckle.dur:
+			heckle = {}
 	for q in _queue:
 		q[2] -= dt
 	_queue = _queue.filter(func(q): return q[2] > 0.0)
-	if cap_t <= 0.0 and not _host.playing:
+	if cap_t <= 0.0 and _gap <= 0.0 and not _host.playing:
 		_next_line()
 	shown_clout = lerpf(shown_clout, clout, G.damp(9.0, dt))
 	if absf(shown_clout - clout) < 2.0:
@@ -224,6 +331,10 @@ func update(dt: float) -> void:
 ## Only while a room is live.
 func play_update(dt: float) -> void:
 	var w = G.world
+	_bit_cd -= dt
+	if _bit_cd <= 0.0 and overkill <= 0.0 and cap_t <= 0.0 and _gap <= 0.0 and _queue.is_empty() and not w.room.has("boss"):
+		_bit_cd = randf_range(24.0, 38.0)
+		say("bit", 2)
 	if overkill > 0.0:
 		var before := int(overkill)
 		overkill -= dt
@@ -233,6 +344,7 @@ func play_update(dt: float) -> void:
 			G.fx.confetti(G.to_world(Vector2(randf_range(150, 1770), 200)), 2, 200, 3.0)
 		if overkill <= 0.0:
 			overkill = 0.0
+			unsay("overkill")
 			clock = 3.0
 			Sfx.play("sad", -12, 1.4)
 	else:
@@ -432,7 +544,7 @@ func _ch_start(id: String) -> void:
 	Sfx.play("ding", -3)
 	Sfx.play("roll", -9)
 	if id != "pinata":
-		say("challenge", 2)
+		say("challenge", 1)
 
 
 func _ch_end(win: bool) -> void:
@@ -446,7 +558,7 @@ func _ch_end(win: bool) -> void:
 		G.hud.banner("CHALLENGE COMPLETE!", nm + "  ·  +" + G.commas(7500 * mult()), G.LIME)
 		Sfx.play("fanfare")
 		Sfx.play("applause", -3)
-		say("chwin", 2)
+		say("chwin", 1)
 		var w = G.world
 		w.toss_pick(2, randi_range(1, 10))
 		w.toss_pick(3, w._pick_power())
@@ -457,7 +569,7 @@ func _ch_end(win: bool) -> void:
 	else:
 		G.hud.banner("CHALLENGE FAILED", "The audience is disappointed, and armed with tomatoes.", G.RED)
 		Sfx.play("sad", -3)
-		say("chlose", 2)
+		say("chlose", 1)
 		for i in 9:
 			G.world.later(0.3 + i * 0.12, func():
 				var q: Vector2 = G.world.random_spot(40)

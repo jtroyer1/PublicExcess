@@ -786,6 +786,26 @@ func _more(n: String, v: int, skin: Color) -> void:
 			for s in [-1.0, 1.0]:
 				ball(Vector3(0.0785 * s, 1.672, 0.022), Vector3(0.007, 0.036, 0.013), h)
 			xf = Transform3D.IDENTITY
+		"extra":  # hired by the hour. In the same order as CAST in voice/make.py
+			var hc: Color = [Color(0.46, 0.36, 0.28), Color(0.2, 0.13, 0.08), Color(0.72, 0.71, 0.68), Color(0.62, 0.42, 0.16)][v]
+			human({"skin": [SKINS[0], SKINS[1], SKINS[3], SKINS[2]][v], "top": [Color(0.66, 0.5, 0.2), Color(0.36, 0.24, 0.17), Color(0.36, 0.41, 0.38), Color(0.16, 0.5, 0.52)][v], "hair": hc, "belly": [0.03, 0.07, 0.05, 0.0][v], "bulk": [0.98, 1.1, 1.0, 0.92][v], "bald": v == 1})
+			on(5); mat(1.0)
+			match v:
+				0:  # a perm
+					for i in 18:
+						var a := i * 2.4
+						ball(Vector3(cos(a) * 0.105, 1.6 + i * 0.013, sin(a) * 0.08 - 0.05), Vector3(0.052, 0.05, 0.052), hc.lightened(0.04 * (i % 3)))
+				1:  # what is left, and spectacles
+					for s in [-1.0, 1.0]:
+						ball(Vector3(0.082 * s, 1.68, -0.03), Vector3(0.016, 0.04, 0.05), hc)
+						mat(0.3); cyl(Vector3(0.033 * s, 1.676, 0.103), Vector3(0.033 * s, 1.676, 0.108), 0.027, 0.027, Color(0.06, 0.05, 0.05)); cyl(Vector3(0.033 * s, 1.676, 0.107), Vector3(0.033 * s, 1.676, 0.111), 0.021, 0.021, Color(0.62, 0.68, 0.66)); mat(1.0)
+					ball(Vector3(0, 1.618, 0.098), Vector3(0.036, 0.009, 0.014), hc)
+				2:  # a flat cap
+					cyl(Vector3(0, 1.745, -0.005), Vector3(0, 1.79, -0.01), 0.108, 0.09, Color(0.33, 0.3, 0.24)); ball(Vector3(0, 1.752, 0.09), Vector3(0.075, 0.012, 0.055), Color(0.28, 0.25, 0.2))
+				3:  # hairspray
+					ball(Vector3(0, 1.8, -0.03), Vector3(0.125, 0.075, 0.1), hc)
+					for s in [-1.0, 1.0]:
+						ball(Vector3(0.1 * s, 1.66, -0.04), Vector3(0.05, 0.13, 0.06), hc); ball(Vector3(0.108 * s, 1.6, 0.0), Vector3(0.016, 0.022, 0.016), Color(0.8, 0.25, 0.5))
 		"nose":
 			on(0); mat(0.5)
 			loft([[Vector3(0, 1.622, 0.1), 0.006, 0.006], [Vector3(0, 1.632, 0.108), 0.0165, 0.017], [Vector3(0, 1.66, 0.103), 0.0105, 0.014], [Vector3(0, 1.69, 0.096), 0.008, 0.01]], TAN.darkened(0.03), 12)

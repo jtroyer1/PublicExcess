@@ -10,6 +10,8 @@ After changing a line in `scripts/show.gd` (LINES), a weapon's `yell` or a round
     uv pip install qwen-tts soundfile praat-parselmouth faster-whisper speechbrain
     python voice/make.py
 
+    python voice/make.py --crowd     (the audience: four bored extras, described in CAST)
+
 Only missing lines are recorded, and recordings nobody uses any more are removed. For a different host altogether, change
 `STYLE` in `make.py`, run `python voice/make.py --audition`, then `python voice/make.py --force`.
 

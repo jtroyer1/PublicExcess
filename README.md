@@ -31,6 +31,7 @@ Two contestants: player 1 on keyboard and mouse, player 2 on a gamepad, or two g
 - 17 kinds of enemy, 10 pick-up weapons, 3 showstoppers, 6 power-ups, 8 prizes, and bonus challenges.
 - The arena is bigger than the screen. The camera follows you (or frames both of you), and scraps of tape at the edges point at what is
   out of shot: red for enemies, green for weapons, gold for everything else.
+- The studio audience is paid by the hour. They react to cue cards, with a delay, and answer back.
 - Dazz, your host, gets winched down on an old television at the big moments. He has a line for everything: see `voice/README.md` for how he was recorded. His volume is in Settings, along with
   shake, flashes and film grain.
 

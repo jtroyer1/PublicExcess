@@ -63,6 +63,12 @@ var _gates: Array = []
 var _doors: Array = []
 var _aud: Array[ShaderMaterial] = []
 var _applause: Array[Label3D] = []
+var crowd_vp: SubViewport
+var _extras: Array = []   # [body, mouth]
+var _sign: Label3D
+var _boards: Array = []   # placards: [node, tilt]
+var _mood := 0.0
+var _murmur := 0.0
 var _talk := 0.0       # how open his mouth is
 var _speaking := 0.0
 var _loudest := -30.0
@@ -181,6 +187,7 @@ func _ready() -> void:
 	_set = Node3D.new()
 	add_child(_set)
 	_build_host()
+	_build_rows()
 	set_look(Rooms.ACTS[0])
 
 
@@ -259,6 +266,97 @@ func _build_host() -> void:
 	_host.material_override = makeup
 	_host_face = _inst("nose", _host)
 	_host_face.material_override = makeup
+
+
+## The camera nobody told them about.
+func _build_rows() -> void:
+	crowd_vp = SubViewport.new()
+	crowd_vp.size = Vector2i(720, 576)
+	crowd_vp.own_world_3d = true
+	crowd_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(crowd_vp)
+	var c := Camera3D.new()
+	c.position = Vector3(0.0, 1.62, 2.5)
+	c.fov = 31
+	var e := env.duplicate()
+	e.background_color = Color(0.03, 0.03, 0.035)
+	e.ssao_enabled = false
+	c.environment = e
+	crowd_vp.add_child(c)
+	var l := SpotLight3D.new()
+	l.light_color = Color(0.93, 0.97, 0.88)
+	l.light_energy = 7.0
+	l.spot_range = 9.0
+	l.spot_angle = 50.0
+	crowd_vp.add_child(l)
+	l.look_at_from_position(Vector3(0.8, 3.1, 2.6), Vector3(0, 1.4, 0))
+	var wall := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(6, 4, 0.1)
+	wall.mesh = bm
+	wall.position = Vector3(0, 1.5, -1.5)
+	wall.material_override = _flat(Color(0.23, 0.17, 0.27))
+	crowd_vp.add_child(wall)
+	for i in 4:  # the row behind did not want to be on television
+		var b := _inst("extra:%d" % ((i + 2) % 4), crowd_vp)
+		b.position = Vector3(-0.98 + i * 0.6, 0.12, -0.85)
+		b.set_instance_shader_parameter("arms", Vector4(-0.3, -0.3, -0.9, -0.9))
+		b.set_instance_shader_parameter("anim", Vector4(0, 0, 0.22, 0.5 * (1 if i % 2 else -1)))
+	for i in 4:
+		var b := _inst("extra:%d" % i, crowd_vp)
+		b.material_override = makeup
+		b.position = Vector3(-0.72 + i * 0.48, [-0.04, 0.05, -0.02, 0.0][i], 0.05 * (i % 2))
+		var m := MeshInstance3D.new()
+		var sp := SphereMesh.new()
+		sp.radius = 0.5
+		sp.height = 1.0
+		m.mesh = sp
+		m.material_override = _flat(Color(0.12, 0.03, 0.03))
+		b.add_child(m)
+		_extras.append([b, m])
+	var box := MeshInstance3D.new()
+	var xm := BoxMesh.new()
+	xm.size = Vector3(1.0, 0.24, 0.06)
+	box.mesh = xm
+	box.position = Vector3(0, 2.17, -0.2)
+	box.material_override = _flat(Color(0.07, 0.06, 0.06))
+	crowd_vp.add_child(box)
+	_sign = Label3D.new()
+	_sign.font = G.font
+	_sign.font_size = 72
+	_sign.pixel_size = 0.0026
+	_sign.outline_size = 0
+	_sign.position = Vector3(0, 0, 0.04)
+	box.add_child(_sign)
+
+
+## Four people doing as little as the contract allows.
+func _animate_rows(dt: float) -> void:
+	var live: bool = G.hud.crowd_cam()
+	crowd_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if live else SubViewport.UPDATE_DISABLED
+	if not live:
+		return
+	var show = G.show
+	_sign.text = {"cheer": "GO WILD", "laugh": "LAUGH", "gasp": "GASP", "boo": "BOO"}.get(show.cue, "APPLAUSE")
+	_sign.modulate = Color(1.0, 0.36, 0.2) if show.cue_t > 0.0 and fmod(t, 0.5) < 0.36 else Color(0.25, 0.11, 0.09)
+	var who: int = show.heckle.get("who", -1)
+	var loud := clampf((AudioServer.get_bus_peak_volume_left_db(AudioServer.get_bus_index("Crowd"), 0) + 32.0) / 24.0, 0.0, 1.0)
+	_murmur = lerpf(_murmur, loud, 1.0 - exp(-dt * 24.0))
+	var wild: bool = show.cue == "cheer"
+	for i in 4:
+		var b: MeshInstance3D = _extras[i][0]
+		var me: bool = who == i or who == 9
+		var clap := 0.0
+		if show.cue_t > 0.0 and show.cue_t < 1.95 and show.cue != "gasp":
+			clap = sin(t * (17.0 if wild else [3.1, 4.4, 2.3, 3.6][i]) + i * 2.0) * (0.22 if wild else 0.13)
+		var arm := -1.15 if clap != 0.0 else -0.35
+		var turn: float = [0.18, -0.12, 0.05, -0.22][i] * (0.2 if me else 1.0) + 0.05 * sin(t * 0.7 + i * 1.7)
+		var lean: float = 0.03 + 0.015 * sin(t * 1.1 + i) + (0.05 + 0.05 * _murmur if me else 0.0)
+		b.set_instance_shader_parameter("anim", Vector4(0, 0, lean, turn))
+		b.set_instance_shader_parameter("arms", Vector4(arm + clap, arm - clap, -1.35, -1.35) if clap != 0.0 else Vector4(-0.35, -0.35, -0.9, -0.9))
+		var hip := Vector3(0, 0.92, 0)
+		var open := _murmur if me else 0.0
+		_extras[i][1].transform = Transform3D(Basis(Vector3.RIGHT, lean), hip) * Transform3D(Basis(Vector3.UP, turn), -hip) * Transform3D(Basis.from_scale(Vector3(0.042 - 0.008 * open, 0.005 + 0.024 * open, 0.02)), Vector3(0, 1.594 - 0.007 * open, 0.0915))
 
 
 func _inst(key: String, parent: Node) -> MeshInstance3D:
@@ -440,6 +538,45 @@ func rebuild() -> void:
 		l.position = Vector3(0, 0, 0.06)
 		sign_box.add_child(l)
 		_applause.append(l)
+	_boards.clear()
+	var words := ["HI MUM", "WILL CLAP FOR FOOD", "PAID ACTOR", "$11 AN HOUR", "I AM HAVING FUN", "THIS SIDE UP", "HE OWES ME MONEY", "SEND SANDWICHES", "BIG FAN (RENTED)", "ASK ME ABOUT MY PLAY"]
+	words.shuffle()
+	for i in 10:
+		var a: float = [0.32, 0.8, 2.3, 2.85, 3.5, 4.05, 4.4, 5.05, 5.4, 5.95][i]
+		var e: Vector2 = w.edge_point(a)
+		if (w.gates + w.exits).any(func(g): return g.pos.distance_to(e) < 130.0):
+			continue
+		var stick := Node3D.new()
+		stick.position = p3(e + w.normal_at(e) * 78.0, 0.8)
+		stick.rotation.x = -0.75
+		_set.add_child(stick)
+		var card := MeshInstance3D.new()
+		var cm := BoxMesh.new()
+		var tx: String = words[i]
+		cm.size = Vector3(1.25, 0.62, 0.03)
+		card.mesh = cm
+		card.material_override = _flat(Color(0.74, 0.70, 0.58).darkened(0.1 * (i % 3)))
+		card.position.y = 0.55
+		stick.add_child(card)
+		var rod := MeshInstance3D.new()
+		var rm := BoxMesh.new()
+		rm.size = Vector3(0.05, 0.7, 0.03)
+		rod.mesh = rm
+		rod.material_override = _flat(Color(0.3, 0.2, 0.12))
+		stick.add_child(rod)
+		var wl := Label3D.new()
+		wl.text = tx
+		wl.font = hand_font
+		wl.font_size = 64
+		wl.pixel_size = 0.0042 if tx.length() < 9 else 0.0033
+		wl.outline_size = 0
+		wl.modulate = Color(0.1, 0.08, 0.1)
+		wl.autowrap_mode = TextServer.AUTOWRAP_WORD
+		wl.width = 340.0
+		wl.line_spacing = -26.0
+		wl.position = Vector3(0, 0.55, 0.022)
+		stick.add_child(wl)
+		_boards.append([stick, randf_range(-0.12, 0.12)])
 	randomize()
 
 
@@ -508,12 +645,16 @@ func update(dt: float) -> void:
 			f[1] -= dt
 			f[0].light_energy = f[3] * maxf(0.0, f[1] / f[2])
 			f[0].visible = f[1] > 0.0
-	var ex: float = clampf(show.excitement + party * 0.6, 0.0, 1.0)
+	_mood = move_toward(_mood, 0.42 if show.cue_t > 0.0 and show.cue_t < 1.9 else 0.0, dt * 1.6)  # the keen ones
+	var ex: float = clampf(maxf(show.excitement, _mood) + party * 0.6, 0.0, 1.0)
+	for b in _boards:
+		b[0].rotation.z = b[1] + sin(t * (2.0 + 5.0 * ex) + b[1] * 40.0) * (0.03 + 0.1 * ex)
 	for a in _aud:
 		a.set_shader_parameter("t", t)
 		a.set_shader_parameter("ex", ex)
 	for l in _applause:
-		l.modulate = Color(1.0, 0.32, 0.16) if ex > 0.45 and fmod(t, 0.5) < 0.36 else Color(0.2, 0.09, 0.07)
+		l.text = {"cheer": "GO WILD", "laugh": "LAUGH", "gasp": "GASP", "boo": "BOO"}.get(show.cue, "APPLAUSE")
+		l.modulate = Color(1.0, 0.32, 0.16) if (ex > 0.45 or show.cue_t > 0.0) and fmod(t, 0.5) < 0.36 else Color(0.2, 0.09, 0.07)
 	for g in _gates:
 		var o: float = clampf(g[0].open * 2.0, 0.0, 1.0)
 		g[1].scale = Vector3(1.0 - o * 0.78, 1, 1)
@@ -526,6 +667,7 @@ func update(dt: float) -> void:
 		d[2].light_energy = 3.2 * o * (0.75 + 0.25 * sin(t * 6.0))
 	# the host
 	_animate_host(dt)
+	_animate_rows(dt)
 	marks.queue_redraw()
 	_sync(dt)
 	_update_bodies(dt)

@@ -49,6 +49,8 @@ var _tv_v := 0.0
 var _tv_rot := 0.0
 var _tv_w := 0.0
 var _tv_landed := false
+var _tv_crowd := false
+var _tv_cut := 0.0    # static, when the picture changes
 var _tv_x := 1692.0
 
 
@@ -121,6 +123,15 @@ func _tv_move(dt: float) -> void:
 		_tv_rot += _tv_w * h
 
 
+## Is the television showing the audience? Only when it is their turn.
+func crowd_cam() -> bool:
+	var on: bool = _tv_y > TV_TOP and G.show.cap_t <= 0.0 and (not G.show.heckle.is_empty() or (G.show.cue_t > 0.0 and G.show.REPLY.has(G.show.caption)))
+	if on != _tv_crowd:
+		_tv_crowd = on
+		_tv_cut = 1.0
+	return on
+
+
 func _tv() -> void:
 	if _tv_y <= TV_TOP:
 		return
@@ -144,8 +155,9 @@ func _tv() -> void:
 		p.box(-200, -152 + i * 36, 400, 2, Color(0.2, 0.125, 0.07, 0.5))
 	p.rbox(-196, -153, 340, 278, 26, Color(0.03, 0.03, 0.03))
 	var scr := Rect2(-186, -143, 320, 256)
-	draw_texture_rect(G.stage.host_vp.get_texture(), scr, false)
-	var fuzz := clampf(1.0 - (_tv_t - 0.3) * 2.6, 0.0, 1.0)
+	draw_texture_rect((G.stage.crowd_vp if _tv_crowd else G.stage.host_vp).get_texture(), scr, false)
+	_tv_cut = maxf(0.0, _tv_cut - 0.07)
+	var fuzz := maxf(_tv_cut, clampf(1.0 - (_tv_t - 0.3) * 2.6, 0.0, 1.0))
 	if fuzz > 0.0 or fmod(_tv_t, 3.7) < 0.05:  # nobody has adjusted the aerial since 1987
 		for i in 26:
 			var g := randf()
@@ -161,7 +173,7 @@ func _tv() -> void:
 		p.box(160, 36 + i * 12, 32, 5, Color(0.08, 0.06, 0.04))
 	p.end()
 	draw_set_transform(c, rot)
-	Props.tape(p, c + Vector2(-26, 146).rotated(rot), "DAZZ RAZZMATAZZ  (host, apparently)", 19, rot - 0.02)
+	Props.tape(p, c + Vector2(-26, 146).rotated(rot), "STUDIO AUDIENCE  (rented)" if _tv_crowd else "DAZZ RAZZMATAZZ  (host, apparently)", 19, rot - 0.02)
 	p.end()
 	draw_set_transform(Vector2.ZERO)
 
@@ -199,6 +211,7 @@ func _draw() -> void:
 				if st == S.INTRO or st == S.EXIT: _map(Vector2(34, 742))
 				if st == S.CONTINUE: _continue()
 				if st == S.OVER: _over()
+				_heckle()
 				if st != S.OVER and st != S.WHEEL:
 					_banner()
 					_strikes()
@@ -449,6 +462,28 @@ func _challenge() -> void:
 
 
 ## Bits of tape stuck to the edge of the monitor, pointing at whatever is out of shot.
+## An extra, going off script.
+func _heckle() -> void:
+	var h: Dictionary = G.show.heckle
+	if h.is_empty():
+		return
+	var pop := 1.0 - pow(1.0 - clampf(h.t * 7.0, 0, 1), 3.0)
+	var al := clampf((h.dur - h.t) * 5.0, 0, 1)
+	var w: float = G.font_hand.get_string_size(h.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x + 44.0
+	var c := Vector2(clampf(_tv_x, w * 0.5 + 24.0, 1896.0 - w * 0.5), _tv_y + 236.0)
+	var d := Vector2(-0.1, -1.0).normalized()
+	draw_set_transform(c, 0.0, Vector2.ONE * pop)
+	var tail := PackedVector2Array([d.orthogonal() * 13.0, d * 62.0, -d.orthogonal() * 13.0])
+	draw_colored_polygon(tail, Color(SHEET, al))
+	_pen.at(c, 0.0, Vector2.ONE * pop)
+	_pen.rbox(-w * 0.5 + 4, -23, w, 54, 24, Color(0, 0, 0, 0.35 * al))
+	_pen.rbox(-w * 0.5, -28, w, 54, 24, Color(SHEET, al))
+	_pen.end()
+	draw_set_transform(c, 0.0, Vector2.ONE * pop)
+	_hand(Vector2(0, -2), h.text, 30, Color(PEN, al), 1)
+	draw_set_transform(Vector2.ZERO)
+
+
 func _pointers() -> void:
 	var w = G.world
 	if G.main.state != G.main.S.PLAY:

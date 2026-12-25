@@ -18,6 +18,10 @@ func _ready() -> void:
 			said.append(v.yell)
 	for v in load("res://scripts/rooms.gd").LIST + load("res://scripts/rooms.gd").TWISTS + load("res://scripts/rooms.gd").SETTINGS.values():
 		said.append(v.call)
+	var extras: Array = load("res://scripts/show.gd").HECKLE + load("res://scripts/show.gd").REPLY.values()
+	for v in extras:
+		if v != "!":
+			said.append("crowd:" + v)
 	var mute := 0
 	for v in said:
 		var f := "res://voice/%s.ogg" % String(v).md5_text().left(10)

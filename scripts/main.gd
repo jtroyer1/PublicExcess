@@ -313,7 +313,8 @@ func _room_cleared() -> void:
 	if round_i == 0:  # his catchphrase
 		G.show.raw_say(G.show.LINES.clear[0], 3)
 	else:
-		G.show.say("clear", 2)
+		G.show.unsay("overkill")
+		G.show.say("bit" if randf() < 0.4 else "clear", 2)
 	G.show.excitement = 1.0
 	Sfx.play("fanfare")
 	Sfx.play("cheer", -2)

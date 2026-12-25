@@ -37,6 +37,20 @@ def spoken(t):  # what the performer reads, where that differs from the caption
     return t
 
 
+# The audience. Paid by the hour, and it shows.
+CAST = ["Female, fifties, a tired, flat, deadpan voice. Completely bored and unimpressed, reading off a card. Quiet monotone, no enthusiasm at all.",
+        "Male, forties, a slow, nasal, monotone voice. Bored extra who has been sitting in a cold studio for nine hours. Deadpan and weary, no energy.",
+        "Male, seventies, an old, dry, gravelly, grumpy voice. Unimpressed and matter of fact, mumbling slightly. Deadpan.",
+        "Female, twenties, a flat, sarcastic, sleepy voice. Could not care less. Drawling monotone, slightly annoyed."]
+
+
+def crowd_lines():
+    s = open(f"{ROOT}/scripts/show.gd", encoding="utf-8").read()
+    out = re.findall(r'": "([^"]+)",?\n', s[s.index("const REPLY"):s.index("# ...and what they")])
+    out += re.findall(r'"([^"]+)"', s[s.index("const HECKLE"):s.index("# which cue card")])
+    return [t for t in dict.fromkeys(out) if t != "!"]
+
+
 def norm(t):
     t = t.lower().replace("ñ", "n").replace("pinyata", "pinata")
     t = re.sub(r"(.)\1{2,}", r"\1", t)
@@ -91,6 +105,66 @@ def ending(x, sr):
     """Level just before the final fade, in dB against the whole line. Above about -14 he was cut off mid-sound."""
     rms = lambda a: 20 * np.log10(np.sqrt((a ** 2).mean()) + 1e-6)
     return float(rms(x[-int(0.12 * sr):-int(0.06 * sr)]) - rms(x))
+
+
+def breathe(x, sr, more=0.22):
+    """Longer pauses between his sentences: every quiet spot of 90 ms or more is stretched."""
+    n = int(0.01 * sr)
+    e = np.array([np.sqrt((x[i:i + n] ** 2).mean()) for i in range(0, len(x) - n, n)])
+    quiet = e < 0.045 * np.percentile(e, 95)
+    out, last, i = [], 0, 0
+    while i < len(quiet):
+        j = i
+        while j < len(quiet) and quiet[j]:
+            j += 1
+        if j - i >= 9 and i > 20 and j < len(quiet) - 8:
+            mid, f = (i + j) // 2 * n, n * 2
+            a, b = x[last:mid].copy(), x[mid:]
+            a[-f:] *= np.linspace(1, 0, f)
+            x[mid:mid + f] *= np.linspace(0, 1, f)
+            out += [a, np.zeros(int(more * sr), dtype=x.dtype)]
+            last = mid
+        i = max(j, i + 1)
+    return np.concatenate(out + [x[last:]])
+
+
+def crowd(a, booth):
+    from qwen_tts import Qwen3TTSModel
+    tts = Qwen3TTSModel.from_pretrained("Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign", device_map="cuda:0", dtype=torch.bfloat16)
+
+    def take(t, who, seed):
+        torch.manual_seed(seed)
+        wavs, sr = tts.generate_voice_design(text=[t] * a.takes, language=["English"] * a.takes, instruct=[CAST[who]] * a.takes)
+        best = None
+        for x in wavs:
+            x = np.asarray(x, dtype=np.float32)
+            if len(x) < sr * 0.2 or np.abs(x).max() < 0.01:
+                continue
+            x = trim(x, sr)
+            m = booth.judge(x, sr, t)
+            n = len(norm(t))
+            m["score"] = 3 * m["words"] - m["span"] / 12 - max(0.0, m["dur"] - 0.7 - 0.45 * n) - max(0.0, ending(x, sr) + 14) * 0.1
+            if best is None or m["score"] > best[0]["score"]:
+                best = (m, x)
+        return best[0], best[1], sr
+
+    for i, t in enumerate(crowd_lines()):
+        f = f"{a.out}/{name('crowd:' + t)}.ogg"
+        if os.path.exists(f) and not a.force:
+            continue
+        if t in ("Woo.", "Yay."):  # all together now, more or less
+            got = [take(t, w, 50 + w) for w in range(4)]
+            sr = got[0][2]
+            x = np.zeros(int(3.0 * sr), dtype=np.float32)
+            for k, (_, y, _) in enumerate(got):
+                o = int([0.0, 0.17, 0.62, 0.3][k] * sr)
+                y = y[:len(x) - o]
+                x[o:o + len(y)] += y / (np.abs(y).max() + 1e-6) * [0.8, 0.7, 0.9, 0.6][k]
+            x, m = trim(x, sr), got[0][0]
+        else:
+            m, x, sr = take(t, i % 4, 70 + i)
+        sf.write(f, master(x) * 0.9, sr, format="OGG", subtype="VORBIS")
+        print(f"{i:2} words={m['words']:.2f} span={m['span']:.1f} {len(x) / sr:.1f}s  {t}   [{m['heard']}]", flush=True)
 
 
 def master(x):
@@ -153,11 +227,11 @@ def record(a, booth):
             if best is None or m["score"] > best[0]["score"]:
                 best = (m, x)
         m, x = best
-        sf.write(f, master(x), sr, format="OGG", subtype="VORBIS")
+        sf.write(f, master(breathe(x, sr)), sr, format="OGG", subtype="VORBIS")
         log.append(dict(text=t, file=name(t), **m))
         print(f"{i + 1:3}/{len(todo)} words={m['words']:.2f} f0={m['f0']:.0f} span={m['span']:.1f} same={m['same']:.2f} end={m['end']:.0f} {m['dur']:.1f}s  {t}   [{m['heard']}]", flush=True)
     if a.out == HERE and not a.only:
-        want = {name(t) for t in every}
+        want = {name(t) for t in every} | {name("crowd:" + t) for t in crowd_lines()}
         for f in glob.glob(f"{HERE}/*.ogg"):  # lines nobody says any more
             if os.path.basename(f)[:-4] not in want:
                 os.remove(f)
@@ -167,9 +241,10 @@ def record(a, booth):
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--audition", action="store_true")
+    p.add_argument("--crowd", action="store_true")
     p.add_argument("--takes", type=int, default=5)
     p.add_argument("--only")
     p.add_argument("--force", action="store_true")
     p.add_argument("--out", default=HERE)
     a = p.parse_args()
-    (audition if a.audition else record)(a, Booth())
+    (audition if a.audition else crowd if a.crowd else record)(a, Booth())
