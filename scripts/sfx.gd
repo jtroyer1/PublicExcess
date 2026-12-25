@@ -31,7 +31,7 @@ func _ready() -> void:
 		AudioServer.set_bus_send(i, "Master")
 	var rv := AudioEffectReverb.new()
 	rv.room_size = 0.55
-	rv.wet = 0.13
+	rv.wet = 0.095
 	rv.dry = 0.95
 	AudioServer.add_bus_effect(AudioServer.get_bus_index("Sfx"), rv)
 	# the music comes out of one speaker, bolted to a pillar
@@ -49,16 +49,16 @@ func _ready() -> void:
 	AudioServer.add_bus_effect(hb, eq)
 	var sl := AudioEffectDelay.new()
 	sl.tap1_delay_ms = 115.0
-	sl.tap1_level_db = -15.0
+	sl.tap1_level_db = -18.0
 	sl.tap1_pan = -0.35
 	sl.tap2_delay_ms = 210.0
-	sl.tap2_level_db = -21.0
+	sl.tap2_level_db = -25.0
 	sl.tap2_pan = 0.35
 	AudioServer.add_bus_effect(hb, sl)
 	var hr := AudioEffectReverb.new()
-	hr.room_size = 0.72
+	hr.room_size = 0.62
 	hr.damping = 0.55
-	hr.wet = 0.11
+	hr.wet = 0.075
 	hr.dry = 1.0
 	AudioServer.add_bus_effect(hb, hr)
 	var hl := AudioEffectHardLimiter.new()
