@@ -265,6 +265,8 @@ func _finish(victory: bool) -> void:
 
 
 func to_title() -> void:
+	if paused:
+		G.show.hush()
 	paused = false
 	panel = ""
 	G.world.reset(0)
@@ -378,7 +380,6 @@ func _process(raw: float) -> void:
 		paused = true
 		panel_i = 0
 		Sfx.loop("beam", false)
-		G.show.hush()
 		Sfx.play("uiok", -4)
 	_camera(raw)
 	var u := Time.get_ticks_usec()
@@ -486,6 +487,7 @@ func _wheel(raw: float) -> void:
 				next_twist = Rooms.TWISTS[wheel_pick].id
 				Sfx.play("ding", 0)
 				Sfx.play("applause" if next_twist in ["jackpot", "happy", "none", "boom"] else "gasp", -3)
+				G.show.unsay("wheel")
 				G.show.raw_say(Rooms.TWISTS[wheel_pick].call, 3)
 		2:
 			wheel_t += raw

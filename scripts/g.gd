@@ -5,12 +5,12 @@ const SIZE := Vector2(1920, 1080)
 const MID := Vector2(960, 540)            # middle of the screen
 const WORLD := Vector2(3840, 2160)        # the whole warehouse, in simulation pixels
 const CENTER := Vector2(1920, 1120)       # middle of the arena
-# charity-shop colours: everything has been left in a window
-const PINK := Color(0.72, 0.22, 0.24)
-const CYAN := Color(0.36, 0.58, 0.60)
+# 1987, left in a shop window ever since
+const PINK := Color(0.80, 0.27, 0.50)
+const CYAN := Color(0.25, 0.62, 0.63)
 const GOLD := Color(0.84, 0.64, 0.22)
 const LIME := Color(0.52, 0.62, 0.26)
-const VIOLET := Color(0.44, 0.34, 0.52)
+const VIOLET := Color(0.49, 0.32, 0.62)
 const ORANGE := Color(0.84, 0.42, 0.14)
 const RED := Color(0.74, 0.11, 0.09)
 const INK := Color(0.07, 0.06, 0.055)
@@ -67,7 +67,8 @@ func load_cfg() -> void:
 	if args.has("bot"):
 		return
 	var c := ConfigFile.new()
-	if c.load("user://overkill.cfg") == OK:
+	var old := OS.get_user_data_dir().get_base_dir().path_join("Overkill O'Clock/overkill.cfg")  # the show's former name
+	if c.load("user://excess.cfg") == OK or c.load(old) == OK:
 		for k in settings.keys():
 			settings[k] = c.get_value("settings", k, settings[k])
 		hi = c.get_value("scores", "hi", 0)
@@ -80,7 +81,7 @@ func save_cfg() -> void:
 	for k in settings.keys():
 		c.set_value("settings", k, settings[k])
 	c.set_value("scores", "hi", hi)
-	c.save("user://overkill.cfg")
+	c.save("user://excess.cfg")
 
 
 ## Draw text centred vertically on pos. align: 0 left, 1 centre, 2 right.

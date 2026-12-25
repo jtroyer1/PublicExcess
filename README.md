@@ -1,7 +1,7 @@
-# Overkill O'Clock
+# Public Excess
 
 A twin-stick arena shooter about a deadly TV game show with no budget, broadcast live from a condemned
-furniture warehouse. Clear the room, grab the prizes, survive the host.
+furniture warehouse in 1987. Clear the room, grab the prizes, survive the host.
 
 An original homage to the arcade room-clearers of the early nineties. Everything on screen is built in code and every sound effect and
 all the music is synthesised at start-up. The only asset files are the host's recorded lines (`voice/`).
@@ -29,7 +29,7 @@ Two contestants: player 1 on keyboard and mouse, player 2 on a gamepad, or two g
 - 17 kinds of enemy, 10 pick-up weapons, 3 showstoppers, 6 power-ups, 8 prizes, bonus challenges, and the Wheel of Oh No between rounds.
 - The arena is bigger than the screen. The camera follows you (or frames both of you), and scraps of tape at the edges point at what is
   out of shot: red for enemies, green for weapons, gold for everything else.
-- Dazz, your host, has a line for everything: see `voice/README.md` for how he was recorded. His volume is in Settings, along with
+- Dazz, your host, gets winched down on an old television at the big moments. He has a line for everything: see `voice/README.md` for how he was recorded. His volume is in Settings, along with
   shake, flashes and film grain.
 
 ## Where things are

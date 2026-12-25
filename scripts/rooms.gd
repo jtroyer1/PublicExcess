@@ -4,9 +4,9 @@ extends RefCounted
 const E = preload("res://scripts/enemy.gd")
 
 const ACTS := [
-	{"name": "THE LIVING DEATH ROOM", "ca": Color(0.8, 0.52, 0.18), "paint": Color(0.46, 0.2, 0.1), "theme": 0},
-	{"name": "STORM STUDIO 7", "ca": Color(0.45, 0.62, 0.45), "paint": Color(0.16, 0.3, 0.24), "theme": 1},
-	{"name": "THE PENTHOUSE (CONDEMNED)", "ca": Color(0.74, 0.36, 0.26), "paint": Color(0.34, 0.1, 0.09), "theme": 2},
+	{"name": "THE LIVING DEATH ROOM", "ca": Color(0.8, 0.52, 0.18), "paint": Color(0.42, 0.13, 0.27), "theme": 0},
+	{"name": "STORM STUDIO 7", "ca": Color(0.45, 0.62, 0.45), "paint": Color(0.10, 0.31, 0.33), "theme": 1},
+	{"name": "THE PENTHOUSE (CONDEMNED)", "ca": Color(0.74, 0.36, 0.26), "paint": Color(0.27, 0.13, 0.35), "theme": 2},
 ]
 
 # pool entries: [kind, weight]

@@ -135,5 +135,6 @@ func _process(dt: float) -> void:
 		for b in _rec:
 			var w: AudioStreamWAV = _rec[b].get_recording()
 			w.save_to_wav("%s/mix_%s.wav" % [G.args.shots, b])
+		print("HOST interrupted=%d" % G.show.cuts)
 		print("BOT DONE clout=%d kills=%d round=%d" % [G.show.clout, G.show.kills, m.round_i + 1])
 		get_tree().quit()

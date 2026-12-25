@@ -267,6 +267,7 @@ func build(n: String) -> void:
 			human({"skin": skin, "top": Color(0.62, 0.62, 0.6), "tint": 1.0, "fore": skin if v % 2 else Color(0.62, 0.62, 0.6), "leg": [DENIM, Color(0.2, 0.2, 0.2), Color(0.34, 0.3, 0.22)][v % 3], "hair": hair, "belly": 0.05 * (v % 3), "bald": v % 4 == 3})
 			on(0); box(Vector3(0, 1.24, 0.135 + 0.03 * (v % 3)), Vector3(0.2, 0.16, 0.012), Color(0.85, 0.83, 0.76))  # paper number, safety pins
 			box(Vector3(0, 1.24, 0.145 + 0.03 * (v % 3)), Vector3(0.04, 0.11, 0.012), BLACK)
+			_eighties(v, hair)
 			on(4, 1); mat(1.0); tint = 1.0  # the foam finger, much repaired
 			ball(Vector3(0.25, 0.7, 0.02), Vector3(0.115, 0.15, 0.075), Color(0.75, 0.7, 0.5))
 			limb(Vector3(0.21, 0.62, 0.02), Vector3(0.21, 0.36, 0.02), 0.05, 0.045, Color(0.75, 0.7, 0.5))
@@ -424,6 +425,29 @@ func build(n: String) -> void:
 				cyl(Vector3(-0.15 + i * 0.075, 0.73, -0.12), Vector3(-0.15 + i * 0.075, 0.73, 0.14), 0.034, 0.034, Color(0.5, 0.12, 0.08))
 			box(Vector3(-0.04, 0.74, 0.02), Vector3(0.34, 0.08, 0.05), TAPE)
 		_: _props(bits[0], v, skin)
+
+
+## Hair and hosiery, circa 1987.
+func _eighties(v: int, hair: Color) -> void:
+	var loud: Color = [Color(0.78, 0.24, 0.48), Color(0.2, 0.6, 0.6), Color(0.82, 0.68, 0.2), Color(0.48, 0.3, 0.62)][v % 4]
+	on(5); mat(1.0)
+	match v % 4:
+		0:  # business at the front
+			ball(Vector3(0, 1.56, -0.1), Vector3(0.095, 0.16, 0.055), hair)
+			ball(Vector3(0, 1.82, 0.03), Vector3(0.08, 0.04, 0.075), hair)
+		1:  # a perm
+			for i in 14:
+				var a := i * 2.4
+				ball(Vector3(cos(a) * 0.105, 1.63 + i * 0.0145, sin(a) * 0.085 - 0.045), Vector3(0.062, 0.058, 0.062), hair.lightened(0.05 * (i % 3)))
+		2:  # hairspray
+			for i in 7:
+				limb(Vector3((i - 3) * 0.022, 1.76, 0.0), Vector3((i - 3) * 0.05, 1.93 - absf(i - 3.0) * 0.02, -0.04), 0.036, 0.008, hair)
+	cyl(Vector3(0, 1.725, -0.008), Vector3(0, 1.755, -0.008), 0.103, 0.1, loud)  # sweatband
+	for s in [-1.0, 1.0]:  # leg warmers
+		on(2, s); cyl(Vector3(0.095 * s, 0.11, -0.018), Vector3(0.095 * s, 0.31, -0.014), 0.083, 0.076, loud)
+		for i in 3:
+			cyl(Vector3(0.095 * s, 0.13 + i * 0.07, -0.018), Vector3(0.095 * s, 0.15 + i * 0.07, -0.018), 0.088, 0.088, loud.darkened(0.3))
+	mat(0.9)
 
 
 func _chair() -> void:
@@ -642,20 +666,22 @@ func _more(n: String, v: int, skin: Color) -> void:
 				cyl(Vector3(0.12, 0.58, 0.55), Vector3(0.3, 0.55, 0.85), 0.045, 0.05, Color(0.2, 0.11, 0.05))
 		"duct": mat(0.4, 0.7); tint = 1.0; ball(Vector3.ZERO, Vector3(0.2, 0.11, 0.2), Color(0.7, 0.7, 0.7))
 		"dazz":
-			human({"skin": SKINS[3], "top": Color(0.56, 0.42, 0.14), "leg": Color(0.12, 0.11, 0.11), "bulk": 1.15, "belly": 0.1, "no_head": true, "hand": Color(0.8, 0.78, 0.72)})
-			on(0); mat(0.4, 0.35); cyl(Vector3(0, 0.72, -0.02), Vector3(0, 1.1, -0.02), 0.26, 0.21, Color(0.52, 0.39, 0.13)); mat(0.9); box(Vector3(0, 1.3, 0.16), Vector3(0.13, 0.3, 0.06), Color(0.78, 0.76, 0.7), Vector3(-0.12, 0, 0)); box(Vector3(0, 1.45, 0.13), Vector3(0.18, 0.07, 0.05), Color(0.42, 0.07, 0.12))
+			human({"skin": SKINS[3], "top": Color(0.70, 0.25, 0.44), "fore": SKINS[3], "leg": Color(0.72, 0.69, 0.62), "bulk": 1.15, "belly": 0.1, "no_head": true, "hand": Color(0.8, 0.78, 0.72)})
+			on(0); mat(0.4, 0.35); cyl(Vector3(0, 0.72, -0.02), Vector3(0, 1.1, -0.02), 0.26, 0.21, Color(0.66, 0.23, 0.41)); mat(0.9); box(Vector3(0, 1.3, 0.16), Vector3(0.15, 0.3, 0.06), Color(0.78, 0.76, 0.7), Vector3(-0.12, 0, 0)); box(Vector3(0, 1.28, 0.197), Vector3(0.036, 0.32, 0.02), Color(0.14, 0.5, 0.52), Vector3(-0.12, 0, 0))
+			for s in [-1.0, 1.0]:  # shoulder pads, and a lapel you could land on
+				ball(Vector3(0.235 * s, 1.445, -0.005), Vector3(0.115, 0.055, 0.105), Color(0.70, 0.25, 0.44)); box(Vector3(0.095 * s, 1.31, 0.175), Vector3(0.055, 0.27, 0.025), Color(0.56, 0.18, 0.35), Vector3(-0.12, 0, 0.2 * s))
 			on(5); mat(0.55, 0.3); cyl(Vector3(0, 1.73, -0.2), Vector3(0, 1.73, 0.14), 0.17, 0.2, Color(0.12, 0.12, 0.125)); cyl(Vector3(0, 1.73, 0.12), Vector3(0, 1.73, 0.17), 0.215, 0.215, Color(0.2, 0.2, 0.21))
 			for i in 4:  # barn doors
 				xf = Transform3D(Basis(Vector3(0, 0, 1), i * PI * 0.5), Vector3(0, 1.73, 0.17)); box(Vector3(0, 0.27, 0.08), Vector3(0.34, 0.2, 0.012), BLACK, Vector3(0.8, 0, 0)); xf = Transform3D.IDENTITY
-			mat(1.0); ball(Vector3(0, 1.97, -0.04), Vector3(0.2, 0.09, 0.2), Color(0.32, 0.15, 0.06)); ball(Vector3(0.05, 2.02, 0.06), Vector3(0.17, 0.08, 0.12), Color(0.36, 0.17, 0.07)); mat(0.8); box(Vector3(0, 1.66, 0.185), Vector3(0.16, 0.022, 0.02), Color(0.1, 0.06, 0.04))
+			mat(1.0); ball(Vector3(0, 1.97, -0.04), Vector3(0.2, 0.09, 0.2), Color(0.32, 0.15, 0.06)); ball(Vector3(0.05, 2.04, 0.06), Vector3(0.19, 0.11, 0.13), Color(0.36, 0.17, 0.07)); ball(Vector3(0, 1.68, -0.24), Vector3(0.17, 0.3, 0.07), Color(0.32, 0.15, 0.06)); mat(0.8); box(Vector3(0, 1.66, 0.185), Vector3(0.16, 0.022, 0.02), Color(0.1, 0.06, 0.04))
 		"lens": mat(0.1); cyl(Vector3(0, 0, 0), Vector3(0, 0, 0.012), 0.19, 0.19, Color.WHITE)
 		"foamhand":
 			mat(1.0); var f := Color(0.82, 0.79, 0.7); ball(Vector3(0, 0, 0), Vector3(0.4, 0.42, 0.2), f)
 			for i in 4:
 				limb(Vector3(-0.27 + i * 0.18, 0.25, 0), Vector3((-0.27 + i * 0.18) * 1.35, 0.78 - absf(i - 1.4) * 0.07, 0.03), 0.105, 0.09, f)
-			limb(Vector3(0.32, -0.05, 0), Vector3(0.62, 0.28, 0.04), 0.115, 0.095, f); cyl(Vector3(0, -0.5, 0), Vector3(0, -0.33, 0), 0.32, 0.3, Color(0.52, 0.39, 0.13)); box(Vector3(-0.1, 0.05, 0.19), Vector3(0.4, 0.08, 0.03), TAPE, Vector3(0, 0, 0.4)); mat(0.3, 0.7); cyl(Vector3(0, 0, -0.05), Vector3(0, 6, -0.05), 0.012, 0.012, BLACK)
+			limb(Vector3(0.32, -0.05, 0), Vector3(0.62, 0.28, 0.04), 0.115, 0.095, f); cyl(Vector3(0, -0.5, 0), Vector3(0, -0.33, 0), 0.32, 0.3, Color(0.66, 0.23, 0.41)); box(Vector3(-0.1, 0.05, 0.19), Vector3(0.4, 0.08, 0.03), TAPE, Vector3(0, 0, 0.4)); mat(0.3, 0.7); cyl(Vector3(0, 0, -0.05), Vector3(0, 6, -0.05), 0.012, 0.012, BLACK)
 		"foamfist":
 			mat(1.0); var f := Color(0.82, 0.79, 0.7); ball(Vector3(0, 0, 0), Vector3(0.44, 0.38, 0.4), f)
 			for i in 4:
 				limb(Vector3(-0.3 + i * 0.2, 0.05, 0.34), Vector3(-0.3 + i * 0.2, -0.24, 0.36), 0.11, 0.1, f)
-			limb(Vector3(0.4, 0.05, 0.1), Vector3(0.2, 0.0, 0.46), 0.11, 0.1, f); cyl(Vector3(0, 0.26, -0.1), Vector3(0, 0.5, -0.15), 0.32, 0.34, Color(0.52, 0.39, 0.13))
+			limb(Vector3(0.4, 0.05, 0.1), Vector3(0.2, 0.0, 0.46), 0.11, 0.1, f); cyl(Vector3(0, 0.26, -0.1), Vector3(0, 0.5, -0.15), 0.32, 0.34, Color(0.66, 0.23, 0.41))

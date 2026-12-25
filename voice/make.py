@@ -87,6 +87,12 @@ def deepen(x, sr, f0):
     return y / np.abs(y).max() * 0.9, float(clean)
 
 
+def ending(x, sr):
+    """Level just before the final fade, in dB against the whole line. Above about -14 he was cut off mid-sound."""
+    rms = lambda a: 20 * np.log10(np.sqrt((a ** 2).mean()) + 1e-6)
+    return float(rms(x[-int(0.12 * sr):-int(0.06 * sr)]) - rms(x))
+
+
 def master(x):
     x = x / (np.sqrt(np.mean(x ** 2)) + 1e-9) * 0.17
     x = np.tanh(x * 1.15) / 1.15
@@ -142,12 +148,14 @@ def record(a, booth):
             m = booth.judge(x, sr, t, like)
             slow = m["dur"] / max(1, len(norm(t)))  # seconds a word; a stuck take drones on
             m["score"] = 4 * min(m["words"], 0.95) + min(m["span"], 16) / 16 + 1.5 * m["same"] - max(0.0, slow - 0.75) * 2
+            m["end"] = ending(x, sr)
+            m["score"] -= max(0.0, m["end"] + 18) * 0.2
             if best is None or m["score"] > best[0]["score"]:
                 best = (m, x)
         m, x = best
         sf.write(f, master(x), sr, format="OGG", subtype="VORBIS")
         log.append(dict(text=t, file=name(t), **m))
-        print(f"{i + 1:3}/{len(todo)} words={m['words']:.2f} f0={m['f0']:.0f} span={m['span']:.1f} same={m['same']:.2f} {m['dur']:.1f}s  {t}   [{m['heard']}]", flush=True)
+        print(f"{i + 1:3}/{len(todo)} words={m['words']:.2f} f0={m['f0']:.0f} span={m['span']:.1f} same={m['same']:.2f} end={m['end']:.0f} {m['dur']:.1f}s  {t}   [{m['heard']}]", flush=True)
     if a.out == HERE and not a.only:
         want = {name(t) for t in every}
         for f in glob.glob(f"{HERE}/*.ogg"):  # lines nobody says any more

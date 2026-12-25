@@ -36,13 +36,24 @@ void surface(vec2 p, out vec3 c, out float h, out float r) {
 	c = base; h = hh; r = rr;
 	if (d < 0.0) {
 		float wear = fbm(p / 130.0 + 7.0) * 0.65 + fbm(p / 30.0) * 0.35;
-		if (theme == 0) { // brown shag from a condemned hotel
-			vec2 g = p / vec2(74.0, 74.0);
+		if (theme == 0) { // arcade carpet, trodden flat since 1987
+			vec2 g = p / 118.0;
 			vec2 id = floor(g); vec2 f = fract(g) - 0.5;
-			float ring = abs(length(f) - 0.33);
-			vec3 a = mix(vec3(0.135, 0.078, 0.042), vec3(0.165, 0.100, 0.050), hash(id));
-			vec3 cc = mix(a, vec3(0.20, 0.125, 0.052), smoothstep(0.085, 0.04, ring));
-			cc = mix(cc, vec3(0.095, 0.045, 0.030), smoothstep(0.17, 0.12, length(f)));
+			vec3 cc = mix(vec3(0.050, 0.040, 0.085), vec3(0.066, 0.050, 0.105), noise(p / 40.0));
+			float pick = hash(id + 5.0); float an = hash(id + 11.0) * 6.28318;
+			f += (vec2(hash(id + 21.0), hash(id + 31.0)) - 0.5) * 0.3;
+			vec2 q = mat2(vec2(cos(an), sin(an)), vec2(-sin(an), cos(an))) * f;
+			float hue = hash(id + 41.0);
+			vec3 ink = hue < 0.3 ? vec3(0.30, 0.055, 0.16) : (hue < 0.58 ? vec3(0.035, 0.20, 0.21) : (hue < 0.8 ? vec3(0.32, 0.20, 0.035) : vec3(0.16, 0.08, 0.27)));
+			float m = 1.0;
+			if (pick < 0.32) m = max(abs(q.y - 0.055 * sin(q.x * 26.0)) - 0.022, abs(q.x) - 0.27);            // squiggle
+			else if (pick < 0.52) m = abs(max(abs(q.x) * 0.866 + q.y * 0.5, -q.y) - 0.10) - 0.018;             // triangle
+			else if (pick < 0.7) m = abs(length(q) - 0.12) - 0.02;                                              // ring
+			else if (pick < 0.88) m = max(abs(abs(q.x + q.y * 0.4) - 0.07) - 0.018, abs(q.y) - 0.17);           // two bars
+			cc = mix(cc, ink, smoothstep(0.012, -0.004, m));
+			vec2 g2 = p / 31.0; vec2 id2 = floor(g2);
+			float dot2 = length(fract(g2) - 0.5 - (vec2(hash(id2 + 3.0), hash(id2 + 9.0)) - 0.5) * 0.6);
+			cc = mix(cc, hash(id2 + 13.0) < 0.5 ? vec3(0.24, 0.055, 0.14) : vec3(0.05, 0.18, 0.19), step(0.8, hash(id2)) * smoothstep(0.11, 0.07, dot2) * step(0.02, m));
 			float pile = noise(p / 2.6) * 0.6 + noise(p / 1.3) * 0.4;
 			cc *= 0.55 + 0.8 * pile;
 			float bald = smoothstep(0.56, 0.66, wear);

@@ -197,7 +197,7 @@ func _spot(c: Color, energy: float, angle: float) -> SpotLight3D:
 ## Dazz gets his own tiny studio for the picture-in-picture monitor.
 func _build_host() -> void:
 	host_vp = SubViewport.new()
-	host_vp.size = Vector2i(300, 240)
+	host_vp.size = Vector2i(720, 576)
 	host_vp.own_world_3d = true
 	host_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(host_vp)
@@ -220,8 +220,33 @@ func _build_host() -> void:
 	bm.size = Vector3(5, 4, 0.1)
 	wall.mesh = bm
 	wall.position = Vector3(0, 1.5, -1.1)
-	wall.material_override = ply
+	var teal := StandardMaterial3D.new()
+	teal.albedo_color = Color(0.09, 0.27, 0.30)
+	teal.roughness = 0.95
+	wall.material_override = teal
 	host_vp.add_child(wall)
+	# the backdrop: somebody had seen a picture of Milan
+	for q in [[-0.62, 2.12, 0, 0.3, 0.75, 0.24, 0.45], [0.66, 1.98, 1, 0.22, 0.86, 0.80, 0.68], [-0.74, 1.42, 2, 0.5, 0.80, 0.62, 0.18], [0.6, 1.36, 0, 0.26, 0.42, 0.28, 0.58], [0.2, 2.2, 2, -0.6, 0.80, 0.62, 0.18], [0.82, 1.66, 2, 0.9, 0.75, 0.24, 0.45], [-0.36, 1.74, 1, 0.11, 0.86, 0.80, 0.68]]:
+		var sh := MeshInstance3D.new()
+		var sm := StandardMaterial3D.new()
+		sm.albedo_color = Color(q[4], q[5], q[6])
+		sm.roughness = 0.9
+		sh.material_override = sm
+		sh.position = Vector3(q[0], q[1], -1.03)
+		if q[2] == 2:
+			var bx := BoxMesh.new()
+			bx.size = Vector3(0.42, 0.055, 0.02)
+			sh.mesh = bx
+			sh.rotation.z = q[3]
+		else:
+			var cy := CylinderMesh.new()
+			cy.top_radius = q[3] * 0.6
+			cy.bottom_radius = q[3] * 0.6
+			cy.height = 0.02
+			cy.radial_segments = 3 if q[2] == 0 else 32
+			sh.mesh = cy
+			sh.rotation.x = PI * 0.5
+		host_vp.add_child(sh)
 	_host = _inst("dazz", host_vp)
 	_host_lens = _inst("lens", _host)
 	_host_lens.material_override = lens_mat
@@ -609,7 +634,7 @@ func _enemy(e, dt: float) -> void:
 		r.last = e.pos
 		r.yaw = yaw_of(e.dir)
 		if e.kind == E.FAN or e.kind == E.DOUBLE:
-			n.set_instance_shader_parameter("tint", [Color(0.62, 0.2, 0.16), Color(0.2, 0.3, 0.46), Color(0.24, 0.36, 0.22), Color(0.6, 0.46, 0.16), Color(0.42, 0.4, 0.38), Color(0.4, 0.22, 0.36)][int(e.sd * 6.0) % 6] if e.kind == E.FAN else Color(0.45, 0.24, 0.17))
+			n.set_instance_shader_parameter("tint", [Color(0.68, 0.2, 0.40), Color(0.16, 0.44, 0.48), Color(0.36, 0.24, 0.52), Color(0.68, 0.52, 0.16), Color(0.52, 0.5, 0.47), Color(0.66, 0.32, 0.14)][int(e.sd * 6.0) % 6] if e.kind == E.FAN else Color(0.45, 0.24, 0.17))
 		if e.kind == E.POPUP:
 			var l := Label3D.new()
 			l.text = ADS[int(e.sd * 6.0) % 6]

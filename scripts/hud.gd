@@ -40,8 +40,15 @@ func _ready() -> void:
 	add_child(_board)
 
 
+var _tv_t := 1.0
+var _tv_dur := 0.0
+var _tv_x := 1692.0
+
+
 func update(dt: float) -> void:
 	t += dt
+	if not G.main.paused:
+		_tv_t += dt
 	if banners.size() > 0:
 		banners[0].t += dt
 		if banners[0].t > banners[0].dur:
@@ -52,6 +59,70 @@ func update(dt: float) -> void:
 	var S = G.main.S
 	_board.visible = not (G.main.state in [S.LOAD, S.TITLE, S.ADS])
 	queue_redraw()
+
+
+## The host insists on being seen: an old set winched down from the rafters, on the side with less going on.
+func popdown(dur: float) -> void:
+	if _tv_t >= _tv_dur:  # already up there? just stay
+		_tv_t = 0.0
+		_tv_x = 1692.0
+		if G.main.state == G.main.S.PLAY and G.world.players.size() > 0:
+			var x := 0.0
+			for pl in G.world.players:
+				x += G.to_screen(pl.pos).x / G.world.players.size()
+			_tv_x = 1692.0 if x < 960.0 else 228.0
+		Sfx.play("toss", -5, 0.5)
+	_tv_dur = _tv_t + dur + 0.55
+
+
+func _tv() -> void:
+	if _tv_t >= _tv_dur:
+		return
+	var p = _pen
+	var k := minf(1.0, _tv_t / 0.38)
+	var drop := k * k
+	if k >= 1.0:  # the winch has no brakes
+		drop = 1.0 - 0.06 * absf(sin((_tv_t - 0.38) * 11.0)) * exp(-(_tv_t - 0.38) * 5.0)
+	drop *= 1.0 - pow(clampf((_tv_t - _tv_dur + 0.4) / 0.4, 0.0, 1.0), 2.0)
+	var c := Vector2(_tv_x, lerpf(-260.0, 362.0, drop))
+	var rot := -0.018 + 0.06 * sin(_tv_t * 4.6) * exp(-_tv_t * 1.1)
+	for sx in [-120.0, 120.0]:
+		var foot := c + Vector2(sx, -168).rotated(rot)
+		var y := foot.y
+		while y > -10.0:  # chain
+			p.at(Vector2(lerpf(c.x + sx, foot.x, clampf(y / maxf(foot.y, 1.0), 0.0, 1.0)), y))
+			p.rbox(-4, -9, 8, 18, 4, Color(0.09, 0.085, 0.08))
+			p.rbox(-2, -6, 4, 12, 2, Color(0.4, 0.38, 0.34))
+			y -= 15.0
+	p.at(c + Vector2(12, 16), rot)
+	p.rbox(-215, -170, 430, 345, 24, Color(0, 0, 0, 0.42))
+	p.at(c, rot)
+	p.rbox(-215, -170, 430, 345, 24, Color(0.16, 0.10, 0.055))
+	p.rbox(-209, -165, 418, 333, 20, Color(0.33, 0.22, 0.125))
+	for i in 9:  # wood effect
+		p.box(-200, -152 + i * 36, 400, 2, Color(0.2, 0.125, 0.07, 0.5))
+	p.rbox(-196, -153, 340, 278, 26, Color(0.03, 0.03, 0.03))
+	var scr := Rect2(-186, -143, 320, 256)
+	draw_texture_rect(G.stage.host_vp.get_texture(), scr, false)
+	var fuzz := clampf(1.0 - (_tv_t - 0.3) * 2.6, 0.0, 1.0)
+	if fuzz > 0.0 or fmod(_tv_t, 2.3) < 0.07:  # nobody has adjusted the aerial since 1987
+		for i in 26:
+			var g := randf()
+			draw_rect(Rect2(scr.position.x, scr.position.y + i * scr.size.y / 26.0, scr.size.x, scr.size.y / 26.0 + 1.0), Color(g, g, g, maxf(fuzz, 0.3) * randf_range(0.5, 1.0)))
+	for i in 32:
+		draw_rect(Rect2(scr.position.x, scr.position.y + i * 8.0, scr.size.x, 2.0), Color(0, 0, 0, 0.16))
+	draw_colored_polygon(PackedVector2Array([Vector2(-180, -138), Vector2(-60, -138), Vector2(-140, 20), Vector2(-180, 60)]), Color(1, 1, 1, 0.045))
+	for i in 3:
+		p.circ(Vector2(176, -118 + i * 48), 16, Color(0.08, 0.07, 0.06))
+		p.circ(Vector2(176, -118 + i * 48), 12, Color(0.55, 0.5, 0.4))
+		p.ln(Vector2(176, -118 + i * 48), Vector2(176, -118 + i * 48) + Vector2.from_angle(i * 2.1 + 0.6) * 11.0, 3, Color(0.1, 0.09, 0.08))
+	for i in 6:
+		p.box(160, 36 + i * 12, 32, 5, Color(0.08, 0.06, 0.04))
+	p.end()
+	draw_set_transform(c, rot)
+	Props.tape(p, c + Vector2(-26, 146).rotated(rot), "DAZZ RAZZMATAZZ  (host, apparently)", 19, rot - 0.02)
+	p.end()
+	draw_set_transform(Vector2.ZERO)
 
 
 ## big banners fill the screen; the rest stay out of the way of the shooting
@@ -88,7 +159,10 @@ func _draw() -> void:
 				if st != S.OVER and st != S.WHEEL:
 					_banner()
 					_strikes()
+	if st != S.LOAD and st != S.ADS:
+		_tv()
 	if G.main.paused:
+		_osd("PAUSE", 1, 190.0)
 		_pause()
 	elif G.main.panel == "settings":
 		_settings()
@@ -199,18 +273,18 @@ func _bars() -> void:
 		draw_set_transform(Vector2.ZERO)
 	# bottom strip: the station's one graphic
 	draw_rect(Rect2(0, 1042, 1920, 38), Color(0.045, 0.043, 0.042, 0.96))
-	draw_rect(Rect2(0, 1040, 1920, 2), Color(0.35, 0.33, 0.28))
+	_stripes(Rect2(0, 1032, 1920, 10), 0.85)
 	p.circ(Vector2(24, 1061), 7, Color(0.7, 0.1, 0.07) if fmod(t, 1.6) < 1.0 else Color(0.25, 0.05, 0.04))
-	G.text(self, Vector2(40, 1061), "CH.66 PUBLIC ACCESS", 18, Color(0.76, 0.74, 0.67), 0, 0, G.INK, G.font_cc)
+	G.text(self, Vector2(40, 1061), "CH.66 PUBLIC ACCESS '87", 18, Color(0.76, 0.74, 0.67), 0, 0, G.INK, G.font_cc)
 	var viewers := int(212 + show.kills * 1.7 + show.clock * 31 + sin(t * 0.4) * 9)
-	G.text(self, Vector2(262, 1061), "%d watching" % viewers, 17, Color(0.5, 0.49, 0.44), 0, 0, G.INK, G.font_cc)
+	G.text(self, Vector2(300, 1061), "%d watching" % viewers, 17, Color(0.5, 0.49, 0.44), 0, 0, G.INK, G.font_cc)
 	var x := 1900.0
 	for i in range(show.chat.size() - 1, -1, -1):
 		var c: Array = show.chat[i]
 		var wn: float = G.font_ui.get_string_size(c[0] + ": ", HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
 		var wt: float = G.font_ui.get_string_size(c[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
 		x -= wn + wt
-		if x < 440.0:
+		if x < 480.0:
 			break
 		var al := clampf(c[3] * 5.0, 0, 1)
 		G.text(self, Vector2(x, 1061), c[0] + ": ", 17, Color(c[2].lerp(G.PAPER, 0.35).darkened(0.12), al), 0, 0, G.INK, G.font_ui)
@@ -405,7 +479,7 @@ func _banner() -> void:
 	if b.big:
 		var size := mini(104, int(1500.0 / maxf(8.0, b.text.length()) * 1.6))
 		draw_rect(Rect2(0, 360, 1920, 170 if b.sub != "" else 130), Color(0.03, 0.028, 0.026, 0.84 * a))
-		draw_rect(Rect2(0, 360, 1920, 4), Color(0.6, 0.12, 0.08, a))
+		_stripes(Rect2(0, 344, 1920, 16), a)
 		G.text(self, Vector2(964, 430), b.text, size, Color(0, 0, 0, a))
 		G.text(self, Vector2(960, 426), b.text, size, Color(b.col.lerp(G.PAPER, 0.35), a))
 		if b.sub != "":
@@ -415,9 +489,9 @@ func _banner() -> void:
 	var w: float = maxf(G.font.get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x, G.font_ui.get_string_size(b.sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x) + 60.0
 	var hh := 84.0 if b.sub != "" else 54.0
 	var y := 940.0 - hh
-	draw_rect(Rect2(140, y, w, hh), Color(0.11, 0.14, 0.24, 0.93 * a))
+	draw_rect(Rect2(140, y, w, hh), Color(0.15, 0.09, 0.25, 0.93 * a))
 	draw_rect(Rect2(140, y, w, 3), Color(0.62, 0.6, 0.52, a))
-	draw_rect(Rect2(140, y, 10, hh), Color(0.55, 0.42, 0.14, a))
+	_stripes(Rect2(140, y - 9, w, 9), a)
 	G.text(self, Vector2(172, y + 30), b.text, size, Color(0, 0, 0, a), 0)
 	G.text(self, Vector2(170, y + 28), b.text, size, Color(G.PAPER, a), 0)
 	if b.sub != "":
@@ -455,7 +529,7 @@ func _load_screen() -> void:
 ## Letters cut out of whatever was in the skip.
 func _letter(c: Vector2, s: String, size: float, i: int) -> void:
 	var rot := sin(i * 4.7 + 0.6) * 0.06 + sin(t * 0.7 + i) * 0.006
-	var bg: Color = [Color(0.52, 0.12, 0.08), Color(0.62, 0.46, 0.28), Color(0.7, 0.52, 0.17), Color(0.2, 0.28, 0.32), Color(0.56, 0.41, 0.25)][(i * 3) % 5]
+	var bg: Color = [Color(0.62, 0.17, 0.36), Color(0.62, 0.46, 0.28), Color(0.76, 0.56, 0.18), Color(0.12, 0.42, 0.45), Color(0.36, 0.23, 0.48)][(i * 3) % 5]
 	var w := size * 0.72
 	draw_line(c + Vector2(-w * 0.3, -size * 0.5), Vector2(c.x - w * 0.3, 0), Color(0.03, 0.03, 0.03), 2.0)
 	draw_line(c + Vector2(w * 0.3, -size * 0.5), Vector2(c.x + w * 0.3, 0), Color(0.03, 0.03, 0.03), 2.0)
@@ -474,19 +548,28 @@ func _letter(c: Vector2, s: String, size: float, i: int) -> void:
 func _title() -> void:
 	var p = _pen
 	_dim(0.5)
-	var w1 := "OVERKILL"
-	for i in 8:
-		_letter(Vector2(960 + (i - 3.5) * 158, 196 + sin(i * 2.1) * 7), w1[i], 206, i)
-	var w2 := "O'CLOCK"
-	for i in 7:
-		var c := Vector2(960 + (i - 3) * 128, 410 + sin(i * 1.7 + 1.0) * 6)
-		if i == 2:
-			_wall_clock(c, 74)
-		elif i == 1:
-			_letter(c + Vector2(0, -34), "'", 86, i + 9)
-		else:
-			_letter(c, w2[i], 160, i + 9)
-	Props.tape(p, Vector2(960, 532), "live from a condemned furniture warehouse", 25, -0.012)
+	# a sunset, cut out of four sheets of card
+	for i in 11:
+		var y0 := 70.0 + i * 44.0
+		var hh := 44.0 - i * 2.6
+		var pts := PackedVector2Array()
+		for q in 9:
+			var yy := y0 + hh * q / 8.0
+			pts.append(Vector2(960 + sqrt(maxf(0.0, 90000.0 * 1.0 - pow(yy - 330.0, 2.0))) * 1.75, yy))
+		for q in 9:
+			pts.append(Vector2(1920 - pts[8 - q].x, pts[8 - q].y))
+		if pts[4].x > 1000.0:
+			draw_colored_polygon(pts, Color(0.74, 0.50, 0.14).lerp(Color(0.60, 0.13, 0.36), i / 10.0) * Color(1, 1, 1, 0.8))
+	_stripes(Rect2(0, 556, 1920, 26), 0.85)
+	_osd("PLAY", 0)
+	var w1 := "PUBLIC"
+	var w2 := "EXCESS"
+	for i in 6:
+		_letter(Vector2(960 + (i - 2.5) * 158, 190 + sin(i * 2.1) * 7), w1[i], 200, i)
+	for i in 6:
+		_letter(Vector2(960 + (i - 2.5) * 158, 408 + sin(i * 1.7 + 1.0) * 6), w2[i], 200, i + 9)
+	_wall_clock(Vector2(1540, 300), 84)
+	Props.tape(p, Vector2(960, 535), "live from a condemned furniture warehouse", 25, -0.012)
 	for i in MENU.size():
 		var on: bool = G.main.menu_i == i
 		var y := 640.0 + i * 66.0
@@ -517,8 +600,33 @@ func _wall_clock(c: Vector2, r: float) -> void:
 	p.end()
 
 
+## Station colours.
+func _stripes(r: Rect2, a: float) -> void:
+	var cs := [Color(0.62, 0.16, 0.37), Color(0.74, 0.36, 0.13), Color(0.78, 0.60, 0.20), Color(0.13, 0.46, 0.48)]
+	for i in 4:
+		draw_rect(Rect2(r.position.x, r.position.y + r.size.y * i / 4.0, r.size.x, r.size.y / 4.0), Color(cs[i], a))
+
+
+## Somebody is taping this. mode: 0 play, 1 pause
+func _osd(s: String, mode: int, y := 60.0) -> void:
+	var c := Color(0.86, 0.88, 0.84, 0.85)
+	for o in [Vector2(3, 3), Vector2.ZERO]:
+		var k := Color(0, 0, 0, 0.7) if o != Vector2.ZERO else c
+		G.text(self, Vector2(56, y) + o, s, 40, k, 0, 0, G.INK, G.font_cc)
+		var x := 70.0 + G.font_cc.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 40).x
+		if mode == 0:
+			draw_colored_polygon(PackedVector2Array([Vector2(x, y - 14) + o, Vector2(x + 24, y) + o, Vector2(x, y + 14) + o]), k)
+		else:
+			draw_rect(Rect2(Vector2(x, y - 14) + o, Vector2(8, 28)), k)
+			draw_rect(Rect2(Vector2(x + 14, y - 14) + o, Vector2(8, 28)), k)
+		var n := int(t)
+		G.text(self, Vector2(56, y + 44) + o, "SP  %d:%02d:%02d" % [n / 3600, n / 60 % 60, n % 60], 28, k, 0, 0, G.INK, G.font_cc)
+		G.text(self, Vector2(56, y + 80) + o, "DEC 24 1987", 28, k, 0, 0, G.INK, G.font_cc)
+
+
 ## The slate.
 func _intro() -> void:
+	_osd("PLAY", 0, 190.0)
 	var k: float = G.main.st
 	var r: Dictionary = G.world.room
 	var isb: bool = r.has("boss")
@@ -550,7 +658,7 @@ func _intro() -> void:
 		var tw: Dictionary = Rooms.TWISTS.filter(func(x): return x.id == G.world.twist)[0]
 		_hand(Vector2(0, 162), "note: " + tw.name.to_lower(), 32, Color(0.88, 0.7, 0.35), 1)
 	else:
-		G.text(self, Vector2(-466, 162), "PROD.  OVERKILL O'CLOCK      DIR.  resigned", 22, lab, 0, 0, G.INK, G.font_ui)
+		G.text(self, Vector2(-466, 162), "PROD.  PUBLIC EXCESS      DIR.  resigned", 22, lab, 0, 0, G.INK, G.font_ui)
 	# clap
 	var open := 0.32 * (1.0 - pow(clampf((k - 1.95) * 9.0, 0, 1), 2.0))
 	draw_set_transform_matrix(Transform2D(rot, o) * Transform2D(-open, Vector2(-480, -222)))
@@ -707,7 +815,7 @@ func _over() -> void:
 	var o := Vector2(960, lerpf(1700, 590, e))
 	draw_set_transform(o, -0.008)
 	_paper(Rect2(-620, -440, 1240, 880))
-	G.text(self, Vector2(-570, -400), "OVERKILL O'CLOCK  /  FINAL STATEMENT", 24, G.INK, 0, 0, G.INK, G.font_ui)
+	G.text(self, Vector2(-570, -400), "PUBLIC EXCESS  /  FINAL STATEMENT", 24, G.INK, 0, 0, G.INK, G.font_ui)
 	G.text(self, Vector2(570, -400), "NOT A RECEIPT", 24, G.INK, 2, 0, G.INK, G.font_ui)
 	draw_line(Vector2(-570, -376), Vector2(570, -376), G.INK, 2.5)
 	_hand(Vector2(0, -318), "congratulations, it's your problem now" if won else "thanks for playing. mind the body.", 46, RED_PEN if not won else PEN, 1)

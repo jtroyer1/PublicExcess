@@ -10,32 +10,32 @@ const PRIZES := [
 # Every line here, every weapon "yell", every twist and round "call" has a recording in voice/, named by the
 # hash of its text. Change a line and it needs recording again: see voice/README.md.
 const LINES := {
-	"title": ["Goooood evening, ladies, gentlemen and creditors! It is almost... Overkill O'Clock!", "Live! From a condemned furniture warehouse! It's the show they begged us not to make!", "Welcome, welcome, welcome! Big guns! Cheap prizes! No refunds!"],
-	"start": ["Contestants! You signed the waiver! On the back of a takeaway menu!", "Three strikes and you are out! Through the hole in the wall!", "The guns are real! The prizes are real! The set is plywood! Let's! Play!"],
-	"kill": ["Ohhh! His mother is in the audience!", "And that is coming out of the deposit!", "We had one mop, ladies and gentlemen! It was him!", "He only came for the free sandwich!", "Clean-up on aisle everywhere!", "Nine years on the crew! Nobody knew his name!", "Beautiful! Horrible! Beautiful!", "Ooh! That was the caterer!", "Give him a hand, folks! He's missing one!"],
+	"title": ["I'm Dazz Razzmatazz! You may remember me from absolutely nothing! Welcome to Public Excess!", "Filmed in front of a live studio audience! They cannot find the exit!", "Goooood evening, ladies, gentlemen and creditors! This! Is! Public Excess!", "Live! From a condemned furniture warehouse! It's the show they begged us not to make!", "Welcome, welcome, welcome! Big guns! Cheap prizes! No refunds!"],
+	"start": ["I have waited thirty years for my big break! This is not it! Let's play!", "Contestants! You signed the waiver! On the back of a takeaway menu!", "Three strikes and you are out! Through the hole in the wall!", "The guns are real! The prizes are real! The set is plywood! Let's! Play!"],
+	"kill": ["I went to drama school for this!", "My mother wanted me to be a dentist!", "And that is still the best thing on my resume!", "Ohhh! His mother is in the audience!", "And that is coming out of the deposit!", "We had one mop, ladies and gentlemen! It was him!", "He only came for the free sandwich!", "Clean-up on aisle everywhere!", "Nine years on the crew! Nobody knew his name!", "Beautiful! Horrible! Beautiful!", "Ooh! That was the caterer!", "Give him a hand, folks! He's missing one!"],
 	"multi": ["What a massacre! What a show! What is that smell?", "Front row! That is why we gave you the ponchos!", "That's a station record! Please do not tell the station!", "More extras! We need more extras! And bigger bags!"],
-	"strike": ["Steeee-rike! That is going to leave a mark!", "Ohhh! Right in the contestant!", "Is there a doctor in the house? No? Fantastic! Play on!", "Strike! Mind the carpet, it's rented!"],
-	"death": ["And they are all over the stage tonight, folks!", "Send in the understudy! The other understudy!", "Down goes the contestant! What a finish! What a mess!", "They died doing what they signed for!"],
-	"overkill": ["The clock strikes twelve! It's! Overkill! O'Clock!", "This is it! Kill the lights! Kill everything! It's Overkill O'Clock!"],
-	"prize": ["You've won it! You carry it!", "What a prize! Do not look at the price sticker!", "Congratulations! Do not ask whose it was!"],
-	"clear": ["That's the room! Somebody get the hose!", "And that's a wrap! And that's a body bag! We buy them in bulk!", "What a round! Mind the wet bit! All the wet bits!"],
-	"low": ["We're losing them, folks! Quick! Hurt something!", "They're switching to the fishing channel! Do something!"],
-	"wheel": ["It's time! For the Wheel! Of! Oh! No!", "Round and round it goes! My brother-in-law built it! Shoot the wheel!"],
-	"boss": ["Sweeps week, everybody! We spent the entire budget on this one!", "Our next guest needs no introduction! He needs a ramp!"],
+	"strike": ["Ooh, that hurt! I've had worse! I've had reviews!", "Steeee-rike! That is going to leave a mark!", "Ohhh! Right in the contestant!", "Is there a doctor in the house? No? Fantastic! Play on!", "Strike! Mind the carpet, it's rented!"],
+	"death": ["Oh, they died out there! I know the feeling! I used to do stand-up!", "And they are all over the stage tonight, folks!", "Send in the understudy! The other understudy!", "Down goes the contestant! What a finish! What a mess!", "They died doing what they signed for!"],
+	"overkill": ["It's Overkill O'Clock! Also known as the only good part!", "The clock strikes twelve! It's! Overkill! O'Clock!", "This is it! Kill the lights! Kill everything! It's Overkill O'Clock!"],
+	"prize": ["That is worth more than my salary! And my car! I live in my car!", "You've won it! You carry it!", "What a prize! Do not look at the price sticker!", "Congratulations! Do not ask whose it was!"],
+	"clear": ["Magnificent! Somebody call my agent! Somebody find my agent!", "What a show! We are being watched by tens of people!", "That's the room! Somebody get the hose!", "And that's a wrap! And that's a body bag! We buy them in bulk!", "What a round! Mind the wet bit! All the wet bits!"],
+	"low": ["Do something exciting! My ex-wives are watching! All four of them!", "We're losing them, folks! Quick! Hurt something!", "They're switching to the fishing channel! Do something!"],
+	"wheel": ["The Wheel of Oh No! We stole it from a church raffle!", "It's time! For the Wheel! Of! Oh! No!", "Round and round it goes! My brother-in-law built it! Shoot the wheel!"],
+	"boss": ["Our next guest gets a dressing room! I get changed in the van!", "Sweeps week, everybody! We spent the entire budget on this one!", "Our next guest needs no introduction! He needs a ramp!"],
 	"dazz": ["You want something done right? Then you kill the contestant yourself!"],
 	"dazz2": ["Overtime! I am not leaving this stage! And neither! Are! You!"],
 	"part": ["That came right off! That was load-bearing!"],
 	"wind": ["Hold on to your wigs! That is an industrial fan!"],
-	"challenge": ["Bonus challenge! There's a voucher in it!", "Sudden sponsor challenge! Impress the man with the money!"],
-	"chwin": ["They did it! I am furious! I mean, congratulations!", "Challenge complete! Applause! The sign is on, people! Applause!"],
-	"chlose": ["Ohhh, so close! Not really! Terrible!", "Challenge failed! Thank goodness! We never had the prize!"],
-	"special": ["Now that! Is a showstopper!", "The insurance people have stopped answering the phone!"],
-	"continue": ["Leaving so soon? We've got another one of you in the van!"],
-	"over": ["That's all we have time for! And all the contestants we have!", "Goodnight, everybody! Leave by the hole in the wall!"],
-	"win": ["You beat the host! You beat the house! You beat the health inspector! The show! Is! Yours!"],
-	"ad": ["Don't you dare touch that dial! They paid us in cash!"],
+	"challenge": ["Bonus challenge! I made it up just now! It shows!", "Bonus challenge! There's a voucher in it!", "Sudden sponsor challenge! Impress the man with the money!"],
+	"chwin": ["You won! I've never won anything! Not even custody of the dog!", "They did it! I am furious! I mean, congratulations!", "Challenge complete! Applause! The sign is on, people! Applause!"],
+	"chlose": ["You failed! Welcome to my world! It's damp!", "Ohhh, so close! Not really! Terrible!", "Challenge failed! Thank goodness! We never had the prize!"],
+	"special": ["Spectacular! Expensive! That was my parking space!", "Now that! Is a showstopper!", "The insurance people have stopped answering the phone!"],
+	"continue": ["Please don't go! If you leave, I have to talk to the audience!", "Leaving so soon? We've got another one of you in the van!"],
+	"over": ["Same time tomorrow! Unless we're cancelled! Please! Somebody! Cancel us!", "That's all we have time for! And all the contestants we have!", "Goodnight, everybody! Leave by the hole in the wall!"],
+	"win": ["You've won my job! It pays in soup! I'm free! I'm free!", "You beat the host! You beat the house! You beat the health inspector! The show! Is! Yours!"],
+	"ad": ["We'll be right back! Legally, we have to be!", "Don't you dare touch that dial! They paid us in cash!"],
 	"pinata": ["Loose piñata! Loose piñata! It has my car keys!"],
-	"syndication": ["You thought it was over? Welcome to syndication, baby! It never ends!", "Another night! Another body count! Let's go again!"],
+	"syndication": ["It's a rerun, folks! Just like my career!", "You thought it was over? Welcome to syndication, baby! It never ends!", "Another night! Another body count! Let's go again!"],
 }
 const NAMES := ["xX_popcorn_Xx", "gran_of_doom", "bleachers_bob", "LaserTina", "dave_unit9", "notarobot_4", "mildly_haunted", "couchgoblin", "SnackLord", "ad_break_enjoyer", "kevin?", "judge_mental", "MoistCritter", "stage_mum_99", "voidwatcher"]
 const CHAT := {
@@ -66,8 +66,9 @@ var next_life := 120000
 var excitement := 0.0
 var _host: AudioStreamPlayer
 var _bags := {}
-var _waiting := ""
-var _wait_t := 0.0
+var _queue: Array = []   # [line or key, priority, seconds until it is old news]
+const POPDOWN := ["title", "start", "clear", "death", "boss", "win", "over", "special"]   # and anything of priority 3
+var cuts := 0            # times he was interrupted; the tests expect none
 var _quip := 5.0
 var _chat_t := 0.0
 var _low := 0.0
@@ -101,46 +102,80 @@ func mult() -> int:
 	return 1 + int(clock / 3.0)
 
 
-## Host line. pri 0 chatter, 1 normal, 2 important, 3 shut up and listen.
+## Host line. pri 0 chatter, 1 normal, 2 important, 3 must be heard. He always finishes a sentence:
+## 2 and 3 wait their turn, anything less is dropped if he is busy.
 func say(key: String, pri := 1) -> void:
-	if cap_t > 0.0 and pri <= cap_pri and pri < 3:
-		if pri == 2:  # worth waiting for
-			_waiting = key
-			_wait_t = 5.0
-		return
-	if not LINES.has(key):
-		raw_say(key, pri)
-		return
-	# work through all the material before repeating any of it
-	var bag: Array = _bags.get(key, [])
-	if bag.is_empty():
-		bag = LINES[key].duplicate()
-		bag.shuffle()
-		if bag.size() > 1 and bag[-1] == caption:
-			bag.push_front(bag.pop_back())
-	_bags[key] = bag
-	raw_say(bag.pop_back(), pri)
+	if cap_t > 0.0:
+		_enqueue(key, pri)
+	else:
+		_speak(key, pri)
 
 
 func raw_say(s: String, pri := 1) -> void:
-	if pri == 3:
-		_waiting = ""
+	say(s, pri)
+
+
+func _enqueue(key: String, pri: int) -> void:
+	if pri >= 2:
+		_queue.append([key, pri, 14.0 if pri == 3 else 5.0])
+
+
+## Forget a line that has not been said yet and no longer makes sense.
+func unsay(key: String) -> void:
+	_queue = _queue.filter(func(q): return q[0] != key)
+
+
+func _next_line() -> void:
+	if _queue.is_empty():
+		return
+	# the big announcements in order; otherwise whatever is most recent
+	var at := _queue.size() - 1
+	for i in _queue.size():
+		if _queue[i][1] == 3:
+			at = i
+			break
+	var q: Array = _queue[at]
+	_queue = _queue.slice(at + 1)
+	_speak(q[0], q[1])
+
+
+func _speak(key: String, pri: int) -> void:
+	var s := key
+	if LINES.has(key):
+		# work through all the material before repeating any of it
+		var bag: Array = _bags.get(key, [])
+		if bag.is_empty():
+			bag = LINES[key].duplicate()
+			bag.shuffle()
+			if bag.size() > 1 and bag[-1] == caption:
+				bag.push_front(bag.pop_back())
+		_bags[key] = bag
+		s = bag.pop_back()
 	caption = s
 	cap_dur = 1.3 + s.length() * 0.058
 	if G.settings.host > 0.01:
 		var f := "res://voice/%s.ogg" % s.md5_text().left(10)
 		var v := AudioStreamOggVorbis.load_from_file(f) if FileAccess.file_exists(f) else null
 		if v:
+			if _host.playing:
+				cuts += 1
 			_host.stream = v
 			_host.play()
 			cap_dur = v.get_length() + 0.35
 			Sfx.duck(cap_dur)
 	cap_t = cap_dur
 	cap_pri = pri
+	if pri == 3 or key in POPDOWN:
+		G.hud.popdown(cap_dur)
+
+
+func _process(_dt: float) -> void:
+	_host.stream_paused = G.main.paused
 
 
 func hush() -> void:
-	_waiting = ""
+	_queue.clear()
+	cap_t = 0.0
 	_host.stop()
 
 
@@ -153,12 +188,11 @@ func chatter(kind: String, n := 1) -> void:
 
 func update(dt: float) -> void:
 	cap_t = maxf(0.0, cap_t - dt)
-	_wait_t -= dt
-	if _waiting != "" and cap_t <= 0.0:
-		var k := _waiting
-		_waiting = ""
-		if _wait_t > 0.0:
-			say(k, 2)
+	for q in _queue:
+		q[2] -= dt
+	_queue = _queue.filter(func(q): return q[2] > 0.0)
+	if cap_t <= 0.0 and not _host.playing:
+		_next_line()
 	shown_clout = lerpf(shown_clout, clout, G.damp(9.0, dt))
 	if absf(shown_clout - clout) < 2.0:
 		shown_clout = clout

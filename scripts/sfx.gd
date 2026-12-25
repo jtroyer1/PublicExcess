@@ -350,15 +350,15 @@ func _inst(id: String, m: int, dur: float) -> PackedFloat32Array:
 	var b := _n()
 	match id:
 		"kick": b = _v(b, 0, .2, 150, 38, SIN, 1.0, .001, 1.4)
-		"snare": b = _v(b, 0, .17, 5000, 1500, NOI, .55, .001, 2., .7); b = _v(b, 0, .1, 220, 150, TRI, .5)
+		"snare": b = _v(b, 0, .24, 5200, 2600, NOI, .42, .001, .12, .75); b = _v(b, 0, .12, 230, 150, TRI, .6)  # the big gated one
 		"clap": b = _v(b, 0, .03, 4000, 3000, NOI, .5); b = _v(b, .025, .15, 4000, 1500, NOI, .5, .001, 2.4, .6)
 		"hat": b = _v(b, 0, .05, 11000, 9000, NOI, .2, .001, 2.4)
 		"ohat": b = _v(b, 0, .18, 11000, 9000, NOI, .2, .001, 1.6)
-		"tom": b = _v(b, 0, .25, f * 1.6, f * .8, SIN, .8, .001, 1.5)
+		"tom": b = _v(b, 0, .3, f * 2.0, f * .9, SIN, .8, .001, 1.1); b = _v(b, 0, .2, 2500, 900, NOI, .14, .001, .4, .5)
 		"bass": b = _v(b, 0, dur, f, f, SAW, .42, .004, .7, .2); b = _v(b, 0, dur, f, f, SQR, .22, .004, .9, .14); b = _v(b, 0, dur, f * .5, f * .5, SIN, .25)
-		"stab":
-			for d in [.995, 1.0, 1.006]:
-				b = _v(b, 0, dur, f * d, f * d, SAW, .1, .008, 1.1, .45)
+		"stab":  # brass, by way of a keyboard shop
+			for d in [.993, 1.0, 1.007]:
+				b = _v(b, 0, dur, f * d, f * d, SAW, .1, .014, .6, .62)
 		"pad":
 			for d in [.996, 1.005]:
 				b = _v(b, 0, dur, f * d, f * d, SAW, .06, .05, .4, .16)
@@ -385,13 +385,13 @@ func _canvas(secs: float) -> PackedFloat32Array:
 
 
 func _compose() -> void:
-	# --- STAGE: strutting minor-key game-show funk, 138 bpm
-	var s := 60.0 / 138.0 / 4.0
+	# --- STAGE: drum machine, synth bass, brass, 126 bpm
+	var s := 60.0 / 126.0 / 4.0
 	var a := _canvas(s * 128)
 	var h := _canvas(s * 128)
 	var roots := [38, 38, 34, 36, 38, 41, 43, 33]
 	var minor := [true, true, false, false, true, false, true, false]
-	var bl := [[0, 0], [3, 0], [6, 12], [8, 0], [10, 7], [11, 10], [14, 12], [15, 10]]
+	var bl := [[0, 0], [2, 0], [3, 12], [4, 0], [6, 0], [7, 12], [8, 0], [10, 0], [11, 12], [12, 0], [14, 10], [15, 12]]
 	var riff := [
 		[[0, 74, 3], [3, 77, 3], [6, 74, 2], [10, 72, 2], [12, 69, 4]],
 		[[2, 69, 2], [4, 72, 2], [6, 74, 4], [11, 77, 2], [13, 79, 3]],
@@ -452,28 +452,34 @@ func _compose() -> void:
 			_mix(h, t0 + q * s, "tom", 45 - (q % 4) * 3, .25, .55)
 		progress = 0.7 + bar * 0.015
 	tracks.boss = [_wav(a, true, .85), _wav(h, true, .85)]
-	# --- LOBBY: greasy late-night swing, 124 bpm triplets
-	s = 60.0 / 124.0 / 3.0
-	a = _canvas(s * 96)
-	h = _canvas(s * 96)
-	var walk := [[36, 40, 43, 45], [33, 36, 40, 43], [38, 41, 45, 48], [43, 41, 38, 35], [40, 43, 47, 44], [45, 43, 40, 37], [38, 41, 42, 45], [43, 47, 50, 47]]
-	var ch := [[60, 64, 69], [60, 64, 67], [60, 65, 69], [59, 65, 67], [59, 62, 67], [61, 64, 67], [60, 65, 69], [59, 65, 71]]
-	var tune := [[[0, 76], [3, 79], [5, 81], [8, 79]], [[2, 76], [5, 72], [6, 74], [9, 76]], [[0, 77], [3, 81], [5, 84], [8, 81], [11, 77]], [[0, 79], [6, 74]],
-		[[0, 79], [2, 78], [3, 79], [6, 83], [9, 79]], [[0, 81], [3, 79], [5, 76], [8, 73]], [[0, 77], [3, 74], [6, 77], [8, 78], [9, 81]], [[0, 83], [5, 79], [6, 74]]]
+	# --- LOBBY: closing credits on a Tuesday, 108 bpm
+	s = 60.0 / 108.0 / 4.0
+	a = _canvas(s * 128)
+	h = _canvas(s * 128)
+	var lr := [41, 43, 40, 45, 38, 43, 36, 36]
+	var ch := [[57, 60, 64, 69], [59, 62, 67, 71], [55, 59, 62, 67], [57, 60, 64, 67], [57, 60, 65, 69], [59, 62, 65, 71], [55, 60, 64, 71], [55, 60, 64, 70]]
+	var tune := [[[0, 76, 6], [6, 74, 2], [8, 72, 6]], [[0, 74, 6], [6, 79, 8]], [[0, 71, 4], [4, 74, 4], [8, 79, 6]], [[0, 76, 10], [12, 72, 4]],
+		[[0, 77, 6], [6, 76, 2], [8, 74, 6]], [[0, 74, 4], [4, 77, 4], [8, 83, 6]], [[0, 84, 10], [12, 79, 4]], [[2, 76, 4], [8, 74, 3], [12, 70, 4]]]
 	for bar in 8:
-		var t0 := bar * 12 * s
-		for q in 4:
-			_mix(a, t0 + q * 3 * s, "walk", walk[bar][q], s * 3, .9)
-			_mix(a, t0 + q * 3 * s, "ohat", 0, .2, .55)
-			_mix(a, t0 + (q * 3 + 2) * s, "hat", 0, .2, .8)
-		_mix(a, t0, "kick", 0, .2, .7)
-		_mix(a, t0 + 3 * s, "clap", 0, .2, .5)
-		_mix(a, t0 + 9 * s, "clap", 0, .2, .5)
-		for q in [2, 5, 11]:
-			for m in ch[bar]:
-				_mix(a, t0 + q * s, "stab", m, s * (3.0 if q == 5 else 1.2), .8)
+		var t0 := bar * 16 * s
+		for q in [0, 7, 8]:
+			_mix(a, t0 + q * s, "kick", 0, .2, .8)
+		for q in [4, 12]:
+			_mix(a, t0 + q * s, "snare", 0, .2, .75)
+		for q in 8:
+			_mix(a, t0 + q * 2 * s, "hat", 0, .2, .8 if q % 2 else .5)
+			_mix(a, t0 + q * 2 * s, "bass", lr[bar] + (12 if q in [3, 7] else 0), s * 1.7, .7)
+		for m in ch[bar]:
+			_mix(a, t0, "pad", m, s * 16, 1.3)
+			for q in [0, 6, 10]:
+				_mix(a, t0 + q * s, "bell", m, s * 5, .55)
+		for q in 16:
+			_mix(a, t0 + q * s, "arp", ch[bar][q % 4] + 12, s * 1.4, .4)
 		for n in tune[bar]:
-			_mix(a, t0 + n[0] * s, "bell", n[1], s * 5, .9)
+			_mix(a, t0 + n[0] * s, "lead", n[1], n[2] * s, .75)
+		if bar == 7:
+			for q in 4:
+				_mix(a, t0 + (12 + q) * s, "tom", 50 - q * 3, .25, .8)
 		progress = 0.85 + bar * 0.015
 	tracks.lobby = [_wav(a, true, .8), _wav(h, true, .1)]
 	_cache.clear()
