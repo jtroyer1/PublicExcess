@@ -128,6 +128,9 @@ func _input(e: InputEvent) -> void:
 			JOY_BUTTON_A: _nav.ok = true
 			JOY_BUTTON_START: _nav.back = true
 			JOY_BUTTON_B: _nav.b = true
+			JOY_BUTTON_X:
+				if state in [S.WHEEL, S.ADS]:
+					_nav.ok = true
 	elif e is InputEventJoypadMotion:
 		if e.axis == JOY_AXIS_TRIGGER_RIGHT:
 			pass

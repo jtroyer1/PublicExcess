@@ -125,6 +125,11 @@ func update(dt: float) -> void:
 				aim = rs.normalized()
 				fire = true
 				_mouse_aim = false
+			if Input.is_joy_button_pressed(pad, JOY_BUTTON_X):  # shoots the way you are running, unless the right stick says otherwise
+				fire = true
+				_mouse_aim = false
+				if rs == Vector2.ZERO and ls != Vector2.ZERO:
+					aim = ls.normalized()
 			dash = dash or Input.is_joy_button_pressed(pad, JOY_BUTTON_RIGHT_SHOULDER) or Input.is_joy_button_pressed(pad, JOY_BUTTON_A)
 			spec = spec or Input.is_joy_button_pressed(pad, JOY_BUTTON_LEFT_SHOULDER) or Input.get_joy_axis(pad, JOY_AXIS_TRIGGER_RIGHT) > 0.5
 	mv = mv.limit_length(1.0)

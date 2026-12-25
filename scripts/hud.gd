@@ -1075,7 +1075,7 @@ func _pause() -> void:
 
 func _how() -> void:
 	var y := _panel("HOW TO SURVIVE", 800)
-	var L := [["move", "WASD", "Left stick"], ["aim and fire", "Mouse, or arrow keys", "Right stick"], ["dash (through bullets)", "Space / right mouse", "RB or A"], ["showstopper (the star)", "E or Q", "LB or RT"], ["pause", "Esc or P", "Start"]]
+	var L := [["move", "WASD", "Left stick"], ["aim and fire", "Mouse, or arrow keys", "X, or right stick"], ["dash (through bullets)", "Space / right mouse", "RB or A"], ["showstopper (the star)", "E or Q", "LB or RT"], ["pause", "Esc or P", "Start"]]
 	G.text(self, Vector2(900, y + 28), "KEYBOARD + MOUSE", 21, G.INK, 0, 0, G.INK, G.font_ui)
 	G.text(self, Vector2(1190, y + 28), "GAMEPAD", 21, G.INK, 0, 0, G.INK, G.font_ui)
 	for i in L.size():

@@ -13,7 +13,7 @@ Double-click `play.bat`, or open the folder in Godot 4.8 and press F5.
 | | Keyboard + mouse | Gamepad |
 |---|---|---|
 | Move | WASD | Left stick |
-| Aim and fire | Mouse + left button, or arrow keys | Right stick |
+| Aim and fire | Mouse + left button, or arrow keys | X (fires the way you run), or right stick (fires where you push) |
 | Dash (through bullets) | Space or right button | RB or A |
 | Showstopper | E or Q | LB or RT |
 | Pause | Esc or P | Start |

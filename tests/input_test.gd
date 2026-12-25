@@ -48,6 +48,14 @@ func axis(a: JoyAxis, v: float) -> void:
 	Input.parse_input_event(e)
 
 
+func pad_button(b: JoyButton, on: bool) -> void:
+	var e := InputEventJoypadButton.new()
+	e.device = 0
+	e.button_index = b
+	e.pressed = on
+	Input.parse_input_event(e)
+
+
 func wait(s: float) -> void:
 	await get_tree().create_timer(s).timeout
 
@@ -138,6 +146,22 @@ func _ready() -> void:
 	ok("right stick aims", p.aim.y < -0.9)
 	axis(JOY_AXIS_LEFT_X, 0.0)
 	axis(JOY_AXIS_RIGHT_Y, 0.0)
+	await wait(0.2)
+	ok("nothing held, not firing", not p.firing)
+	pad_button(JOY_BUTTON_X, true)
+	await wait(0.2)
+	ok("X fires standing still", p.firing and p.aim.y < -0.9)
+	axis(JOY_AXIS_LEFT_X, -1.0)
+	await wait(0.2)
+	ok("X fires the way you run", p.firing and p.aim.x < -0.9)
+	axis(JOY_AXIS_RIGHT_Y, 1.0)
+	await wait(0.2)
+	ok("right stick overrides", p.firing and p.aim.y > 0.9)
+	axis(JOY_AXIS_RIGHT_Y, 0.0)
+	axis(JOY_AXIS_LEFT_X, 0.0)
+	pad_button(JOY_BUTTON_X, false)
+	await wait(0.2)
+	ok("letting go of X stops", not p.firing)
 	# lose everything, on purpose
 	m.god = false
 	m.credits = 1
