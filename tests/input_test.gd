@@ -102,7 +102,7 @@ func _ready() -> void:
 	await wait(0.4)
 	key(KEY_W, false)
 	ok("W moves up", p.pos.y < a.y - 60.0)
-	mouse(p.pos + Vector2(-400, 0))
+	mouse(G.to_screen(p.pos) + Vector2(-400, 0))
 	await wait(0.1)
 	ok("mouse aims", p.aim.x < -0.9)
 	button(MOUSE_BUTTON_LEFT, true)

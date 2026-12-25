@@ -1,5 +1,5 @@
 extends Node3D
-## The physical studio. Mirrors the 2D simulation with 3D actors under a fixed orthographic camera.
+## The physical studio. Mirrors the 2D simulation with 3D actors under a tracking orthographic camera.
 ## The camera is tilted, so ground depth is stretched by 1/SQ: a simulation pixel is always a screen pixel.
 
 const Rooms = preload("res://scripts/rooms.gd")
@@ -7,6 +7,7 @@ const Kit = preload("res://scripts/kit.gd")
 const E = preload("res://scripts/enemy.gd")
 const SQ := 0.788   # cos(38 deg): ground depth on screen
 const SN := 0.616   # sin(38 deg): height on screen
+const WARM := [8.5, 5.5, 4.0, 5.0]
 const FEET := 36.0  # actors stand this far below their simulation centre
 const ADS := ["YOU WON!", "CLICK ME", "HOT DEALS", "FREE??", "1 WEIRD\nTRICK", "UPDATE\nNOW"]
 
@@ -60,7 +61,8 @@ var _bodies: Array = []
 var _set: Node3D
 var _gates: Array = []
 var _aud: Array[ShaderMaterial] = []
-var _applause: Label3D
+var _applause: Array[Label3D] = []
+var _talk := 0.0
 var _flick := 1.0
 var _flick_t := 3.0
 var hand_font: Font
@@ -121,17 +123,17 @@ func _ready() -> void:
 	_key.directional_shadow_max_distance = 60.0
 	_key.shadow_blur = 1.6
 	add_child(_key)
-	for i in 2:
+	for i in 4:
 		var s := SpotLight3D.new()
-		s.position = Vector3(-8.6 if i == 0 else 8.8, 5.6, -5.4 + i * 1.5)
+		s.position = Vector3([-17.2, 17.4, -5.0, 7.0][i], 6.6, [-9.6, -7.4, 10.5, -11.0][i])
 		s.light_color = Color(1.0, 0.68, 0.36)
-		s.light_energy = 7.5 - i * 3.0
-		s.spot_range = 17.0
-		s.spot_angle = 40.0
+		s.light_energy = WARM[i]
+		s.spot_range = 22.0
+		s.spot_angle = 42.0
 		s.spot_attenuation = 0.8
 		s.shadow_enabled = true
 		add_child(s)
-		s.look_at(Vector3(-1.5 + i * 3.0, 0, 1.0))
+		s.look_at(Vector3([-7.0, 8.0, -4.0, 3.0][i], 0, [0.5, 1.5, 1.0, -2.0][i]))
 		_warm.append(s)
 	_beacon = _spot(Color(1.0, 0.08, 0.04), 24.0, 38.0)
 	_beacon.position = Vector3(0, 7.5, 0)
@@ -154,15 +156,17 @@ func _ready() -> void:
 	marks = Node2D.new()
 	marks_vp.add_child(marks)
 	marks.draw.connect(func(): G.world.draw_marks(marks))
+	marks_vp.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_LINEAR
 
 	floor_mat = ShaderMaterial.new()
 	floor_mat.shader = load("res://shaders/set_floor.gdshader")
 	floor_mat.set_shader_parameter("decals", G.fx.decal_tex)
 	floor_mat.set_shader_parameter("marks", marks_vp.get_texture())
 	floor_mat.set_shader_parameter("squash", SQ)
+	floor_mat.set_shader_parameter("world", G.WORLD)
 	var fl := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
-	pm.size = Vector2(26, 20)
+	pm.size = Vector2(56, 44)
 	fl.mesh = pm
 	fl.material_override = floor_mat
 	add_child(fl)
@@ -237,7 +241,7 @@ func _inst(key: String, parent: Node) -> MeshInstance3D:
 
 ## Ground point under a simulation position.
 func p3(p: Vector2, h := 0.0) -> Vector3:
-	return Vector3((p.x - 960.0) * 0.01, h, (p.y - 540.0) * 0.01 / SQ)
+	return Vector3((p.x - G.CENTER.x) * 0.01, h, (p.y - G.CENTER.y) * 0.01 / SQ)
 
 
 ## A point at height h that still lands on this exact screen position.
@@ -250,8 +254,8 @@ func yaw_of(d: Vector2) -> float:
 
 
 func shake(offset: Vector2) -> void:
-	cam.h_offset = -offset.x * 0.01
-	cam.v_offset = offset.y * 0.01
+	cam.h_offset = -offset.x * 0.01 / G.zoom
+	cam.v_offset = offset.y * 0.01 / G.zoom
 
 
 func flash(p: Vector2, energy: float, rng: float, col := Color(1.0, 0.62, 0.28), dur := 0.22) -> void:
@@ -327,7 +331,7 @@ func rebuild() -> void:
 			if prev != Vector2.INF and p.distance_to(prev) < 66.0:
 				continue
 			prev = p
-			var blocked: bool = p.x < -40 or p.x > 1960 or p.y < 190 or p.y > 1085
+			var blocked := false
 			for g in w.gates:
 				blocked = blocked or g.pos.distance_to(p) < 118.0 + row * 60.0
 			if blocked or randf() < 0.1:
@@ -343,31 +347,33 @@ func rebuild() -> void:
 		if mi and i < 4:
 			_aud.append(am)
 	# crew and clutter
-	for q in [[0.62, "camera:1", 92.0], [2.5, "camera:2", 92.0], [3.75, "lampstand", 120.0], [5.62, "lampstand", 120.0], [1.05, "sandbag", 74.0], [2.02, "sandbag", 78.0], [4.45, "sandbag", 66.0], [5.1, "sandbag", 70.0], [0.1, "sandbag", 80.0]]:
+	for q in [[0.32, "camera:1", 92.0], [2.86, "camera:2", 92.0], [3.42, "lampstand", 120.0], [5.98, "lampstand", 120.0], [4.3, "camera:1", 96.0], [5.3, "lampstand", 110.0], [1.35, "camera:2", 92.0], [1.8, "sandbag", 74.0], [3.95, "sandbag", 70.0], [4.9, "sandbag", 72.0], [0.62, "camera:1", 92.0], [2.5, "camera:2", 92.0], [3.75, "lampstand", 120.0], [5.62, "lampstand", 120.0], [1.05, "sandbag", 74.0], [2.02, "sandbag", 78.0], [4.45, "sandbag", 66.0], [5.1, "sandbag", 70.0], [0.1, "sandbag", 80.0]]:
 		var e: Vector2 = w.edge_point(q[0])
 		var p: Vector2 = e + w.normal_at(e) * q[2]
-		if p.y < 175 or p.y > 1060:
-			continue
 		var m := _inst(q[1], _set)
 		m.position = p3(p)
 		m.rotation.y = yaw_of((G.CENTER - p).normalized())
 		m.scale = Vector3.ONE * 0.88
-	var sign_box := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(1.75, 0.46, 0.1)
-	sign_box.mesh = bm
-	sign_box.material_override = ply
-	sign_box.position = p3(Vector2(150, 262), 0.9)
-	sign_box.rotation.x = -0.5
-	_set.add_child(sign_box)
-	_applause = Label3D.new()
-	_applause.text = "APPLAUSE"
-	_applause.font = G.font
-	_applause.font_size = 72
-	_applause.pixel_size = 0.0052
-	_applause.outline_size = 0
-	_applause.position = Vector3(0, 0, 0.06)
-	sign_box.add_child(_applause)
+	_applause.clear()
+	for a in [3.72, 4.62, 5.66]:
+		var e: Vector2 = w.edge_point(a)
+		var sign_box := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(1.75, 0.46, 0.1)
+		sign_box.mesh = bm
+		sign_box.material_override = ply
+		sign_box.position = p3(e + w.normal_at(e) * 84.0, 0.9)
+		sign_box.rotation.x = -0.5
+		_set.add_child(sign_box)
+		var l := Label3D.new()
+		l.text = "APPLAUSE"
+		l.font = G.font
+		l.font_size = 72
+		l.pixel_size = 0.0052
+		l.outline_size = 0
+		l.position = Vector3(0, 0, 0.06)
+		sign_box.add_child(l)
+		_applause.append(l)
 	randomize()
 
 
@@ -396,6 +402,10 @@ func update(dt: float) -> void:
 	t += dt
 	var show = G.show
 	var w = G.world
+	cam.size = 10.8 / G.zoom
+	cam.position = p3(G.cam) + Vector3(0, SQ, SN) * 32.0
+	marks_vp.canvas_transform = Transform2D(0.0, Vector2.ONE * G.zoom, 0.0, G.MID - G.cam * G.zoom)
+	floor_mat.set_shader_parameter("cam", Vector3(G.cam.x, G.cam.y, G.zoom))
 	party = move_toward(party, 1.0 if show.overkill > 0.0 else 0.0, dt * 3.0)
 	# lighting
 	_flick_t -= dt
@@ -409,10 +419,11 @@ func update(dt: float) -> void:
 	var lvl := (1.0 - dark * 0.97) * (1.0 - party * 0.62) * (0.45 if spot else 1.0)
 	_key.light_energy = lerpf(_key.light_energy, 0.78 * _flick * lvl, G.damp(18, dt))
 	env.ambient_light_energy = 0.23 * maxf(0.1, lvl)
-	for i in 2:
-		_warm[i].light_energy = (7.5 - i * 3.0) * lvl
+	for i in _warm.size():
+		_warm[i].light_energy = WARM[i] * lvl
 	_beacon.visible = party > 0.02
 	_beacon.light_energy = 40.0 * party
+	_beacon.position = p3(G.cam, 7.5)
 	_beacon.rotation = Vector3(-0.72, t * 5.2, 0)
 	_follow.visible = spot
 	if spot:
@@ -435,14 +446,16 @@ func update(dt: float) -> void:
 	for a in _aud:
 		a.set_shader_parameter("t", t)
 		a.set_shader_parameter("ex", ex)
-	if _applause and is_instance_valid(_applause):
-		_applause.modulate = Color(1.0, 0.32, 0.16) if ex > 0.45 and fmod(t, 0.5) < 0.36 else Color(0.2, 0.09, 0.07)
+	for l in _applause:
+		l.modulate = Color(1.0, 0.32, 0.16) if ex > 0.45 and fmod(t, 0.5) < 0.36 else Color(0.2, 0.09, 0.07)
 	for g in _gates:
 		var o: float = clampf(g[0].open * 2.0, 0.0, 1.0)
 		g[1].scale = Vector3(1.0 - o * 0.78, 1, 1)
 		g[1].position.x = -0.42 * o
 	# the host
-	var talk: float = (0.4 + 0.6 * absf(sin(t * 8.0))) * absf(sin(t * 21.0)) if show.cap_t > 0.0 else 0.0
+	var loud: float = clampf((AudioServer.get_bus_peak_volume_left_db(AudioServer.get_bus_index("Host"), 0) + 34.0) / 30.0, 0.0, 1.0)
+	_talk = maxf(loud, move_toward(_talk, 0.0, dt * 7.0))
+	var talk := _talk
 	lens_mat.emission_energy_multiplier = 0.12 + 0.75 * talk
 	_host.set_instance_shader_parameter("anim", Vector4(t, 0.0, 0.04 * sin(t * 1.7), 0.35 * sin(t * 0.9)))
 	_host.set_instance_shader_parameter("arms", Vector4(-0.5 - 1.1 * talk, -0.4 - 0.5 * talk, -1.3, -1.1))
@@ -764,8 +777,8 @@ func _boss(e, _dt: float) -> void:
 			r.node.rotation = Vector3(-0.25 * e.mouth, look * 0.6, 0.06 * sin(e.t * 4.0 + e.slot))
 			r.node.scale = Vector3.ONE * 0.95
 			var base: Vector2 = e.host.pos + Vector2((e.slot - 1) * 330.0, -6)
-			for i in 11:
-				var k := i / 11.0
+			for i in 22:
+				var k := i / 22.0
 				var q := base.lerp(e.pos + Vector2(0, -20), k) + Vector2(sin(k * 7.0 + e.t * 2.0 + e.slot) * 30.0 * sin(k * PI), 0)
 				var d := _rec("%d_duct%d" % [e.id, i], "duct")
 				d.node.position = at(q, 0.95)
@@ -816,7 +829,7 @@ func corpse(e, d: Vector2) -> void:
 	r.node.set_instance_shader_parameter("anim", Vector4(randf() * 6.0, randf_range(0.2, 0.8), 0, randf_range(-0.8, 0.8)))
 	r.node.set_instance_shader_parameter("misc", Vector4(r.seed_, 0.5, 0, 0))
 	_bodies.append(b)
-	var over := _bodies.size() - 32  # there is only so much floor
+	var over := _bodies.size() - 48  # there is only so much floor
 	for i in _bodies.size():
 		if over <= 0:
 			break

@@ -35,7 +35,7 @@ static func create(what: String, sc: float):
 			for i in 3:
 				b.limb("head", i, 430.0 * sc, 46.0)
 		"dazz":
-			b.init(what, G.CENTER + Vector2(0, -190), 2700.0 * sc, 72.0, G.GOLD)
+			b.init(what, G.CENTER + Vector2(0, -190), 1600.0 * sc, 72.0, G.GOLD)
 			b.drop_z = 1500.0
 			for i in 2:
 				b.limb("hand", i, 210.0 * sc, 44.0)
@@ -140,7 +140,7 @@ func _next_attack(n: int) -> void:
 
 func _potentate(dt: float, w, tp: Vector2) -> void:
 	if state == 0 and cd > 0.0:
-		pos = w.keep_in(pos + dir * (62.0 + phase * 40.0) * dt, r)
+		pos = w.keep_in(pos + dir * (62.0 + phase * 40.0 + 260.0 * smoothstep(450.0, 1000.0, pos.distance_to(tp))) * dt, r)
 		if cd - dt <= 0.0:
 			_next_attack(4)
 			state = 1
@@ -217,7 +217,7 @@ func _arm(_dt: float, w, tp: Vector2) -> void:
 # ------------------------------------------------ act two: fronts, both cold and personal
 
 func _doppler(dt: float, w, tp: Vector2) -> void:
-	var goal := G.CENTER + Vector2(sin(t * 0.55) * 430.0, sin(t * 1.1) * 150.0 - 60.0)
+	var goal: Vector2 = w.keep_in(G.CENTER.lerp(tp, 0.7) + Vector2(sin(t * 0.55) * 430.0, sin(t * 1.1) * 150.0 - 90.0), r)
 	pos = pos.lerp(goal, G.damp(1.6, dt))
 	if state == 0 and cd > 0.0:
 		return
@@ -228,7 +228,7 @@ func _doppler(dt: float, w, tp: Vector2) -> void:
 		0:  # lightning, wherever you were planning to stand
 			if st > 0.16 * (state - 1):
 				state += 1
-				var q: Vector2 = tp + (target.vel * 0.5 if target else Vector2.ZERO) if state % 2 == 0 else w.random_spot(30.0)
+				var q: Vector2 = tp + (target.vel * 0.5 if target else Vector2.ZERO) if state % 2 == 0 else w.near_action(0.0, 720.0, 30.0)
 				w.lightning(q, 0.85)
 				if state > 11 + phase * 7:
 					_rest(1.8)
@@ -249,9 +249,9 @@ func _doppler(dt: float, w, tp: Vector2) -> void:
 				Sfx.play("dash", 2, 0.4)
 			w.wind = a * 1500.0
 			for i in 3:
-				G.fx.emit(1, 0.0, G.CENTER + Vector2(-a.x * 850.0, randf_range(-360, 360)), a * randf_range(1200, 1900), Color(0.5, 0.9, 1.2, 0.5), 3, 1.0, 0.3)
+				G.fx.emit(1, 0.0, G.cam + Vector2(-a.x * 1150.0, randf_range(-560, 560)), a * randf_range(1200, 1900), Color(0.5, 0.9, 1.2, 0.5), 3, 1.0, 0.3)
 			if randf() < dt * 9.0:
-				w.enemy_shot(7, w.edge_point((-a).angle() + randf_range(-0.5, 0.5)) + a * 20.0, a * 420.0, G.CYAN)
+				w.enemy_shot(7, w.keep_in(tp + Vector2(-a.x * 1150.0, randf_range(-480, 480)), 20.0), a * 420.0, G.CYAN)
 			if st > 3.4:
 				w.wind = Vector2.ZERO
 				_rest(1.6)
@@ -273,7 +273,11 @@ func _doppler(dt: float, w, tp: Vector2) -> void:
 
 # ------------------------------------------------ act three, scene one: the shareholders are restless
 
-func _board(_dt: float, w) -> void:
+func _board(dt: float, w) -> void:
+	# the table is on castors
+	if target:
+		var reach: float = maxf(0.0, w.half.x - w.corner - 520.0)
+		pos.x = lerpf(pos.x, G.CENTER.x + clampf(target.pos.x - G.CENTER.x, -reach, reach), G.damp(0.9, dt))
 	var alive := 0
 	for q in parts:
 		alive += int(not q.dead)
@@ -285,6 +289,7 @@ func _board(_dt: float, w) -> void:
 func _head(dt: float, w, tp: Vector2) -> void:
 	var rage: float = 1.0 + host.phase * 0.35
 	var rest: Vector2 = host.pos + Vector2((slot - 1) * 330.0 + sin(t * 0.9 + slot) * 60.0, 175.0 + sin(t * 1.3 + slot * 2.0) * 40.0)
+	rest = w.keep_in(rest + Vector2((tp.x - host.pos.x) * 0.5, maxf(0.0, tp.y - host.pos.y - 560.0)), 40.0)
 	if state == 0:
 		pos = pos.lerp(rest, G.damp(3.0, dt))
 		if cd <= 0.0:
@@ -343,7 +348,7 @@ func _head(dt: float, w, tp: Vector2) -> void:
 
 func _dazz(dt: float, w, tp: Vector2) -> void:
 	if phase == 0:
-		var goal := G.CENTER + Vector2(sin(t * 0.7) * 380.0, -190.0 + sin(t * 1.4) * 40.0)
+		var goal: Vector2 = w.keep_in(G.CENTER.lerp(tp, 0.7) + Vector2(sin(t * 0.7) * 380.0, -230.0 + sin(t * 1.4) * 40.0), r)
 		pos = pos.lerp(goal, G.damp(2.0, dt))
 	else:
 		pos = pos.lerp(G.CENTER + Vector2(0, -10), G.damp(1.6, dt))
@@ -377,7 +382,7 @@ func _dazz(dt: float, w, tp: Vector2) -> void:
 					_rest(1.4)
 			2:  # audience participation
 				for i in 6:
-					w.spawn([FAN, BUZZ][i % 2], w.random_spot(60, 220), 1)
+					w.spawn([FAN, BUZZ][i % 2], w.near_action(260.0, 700.0), 1)
 				_rest(2.6)
 	else:
 		match atk:
@@ -403,12 +408,12 @@ func _dazz(dt: float, w, tp: Vector2) -> void:
 			2:  # piano recital
 				if st > 0.22 * state:
 					state += 1
-					w.piano(tp + target.vel * 0.4 if target and state % 3 == 0 else w.random_spot(40), false)
+					w.piano(tp + target.vel * 0.4 if target and state % 3 == 0 else w.near_action(0.0, 700.0, 40.0), false)
 					if state > 11:
 						_rest(1.4)
 			3:
 				for i in 5:
-					w.spawn([FAN, BUZZ, RERUN][i % 3], w.random_spot(60, 220), 1)
+					w.spawn([FAN, BUZZ, RERUN][i % 3], w.near_action(260.0, 700.0), 1)
 				_rest(2.0)
 
 

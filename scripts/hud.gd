@@ -4,6 +4,7 @@ extends Node2D
 const Pen = preload("res://scripts/pen.gd")
 const Boss = preload("res://scripts/boss.gd")
 const Rooms = preload("res://scripts/rooms.gd")
+const E = preload("res://scripts/enemy.gd")
 const Player = preload("res://scripts/player.gd")
 const Props = preload("res://scripts/prop_art.gd")
 const Show = preload("res://scripts/show.gd")
@@ -77,6 +78,7 @@ func _draw() -> void:
 			else:
 				_bars()
 				_challenge()
+				_pointers()
 				_boss_bar()
 				if st == S.INTRO: _intro()
 				if st == S.CLEAR: _clear()
@@ -327,6 +329,55 @@ func _challenge() -> void:
 	p.box(680, y + 16, 560 * clampf(ch.t / ch.max, 0, 1), 10, PEN if ch.t > 4.0 or fmod(t, 0.4) < 0.2 else RED_PEN)
 	if ch.id in ["speed", "cola", "spot"]:
 		Props.tape(p, Vector2(1318, y), "%d / %d" % [int(ch.n), int(ch.goal)], 22, 0.04)
+
+
+## Bits of tape stuck to the edge of the monitor, pointing at whatever is out of shot.
+func _pointers() -> void:
+	var w = G.world
+	if G.main.state != G.main.S.PLAY:
+		return
+	var near := Rect2(20, 150, 1880, 880)
+	var few: bool = w.remaining() <= 14 and not w.room.has("boss")
+	var by := {}
+	for e in w.enemies:
+		var q: Vector2 = G.to_screen(e.pos)
+		if e.dead or near.has_point(q):
+			continue
+		if e.kind == E.BOSS:
+			if e.bk != "arm" and e.bk != "hand" and e.bk != "board":
+				_pointer(q, RED_PEN, 1.5, 1.0)
+			continue
+		if e.kind == E.PINATA:
+			_pointer(q, G.PINK.lightened(0.2), 1.3, 1.0)
+			continue
+		var k := int(roundf((q - G.MID).angle() / TAU * 14.0))
+		if not by.has(k):
+			by[k] = [Vector2.ZERO, 0]
+		by[k][0] += q
+		by[k][1] += 1
+	for k in by:
+		var n: int = by[k][1]
+		_pointer(by[k][0] / n, RED_PEN, 1.25 if few else 0.62 + 0.05 * minf(n, 10.0), 0.95 if few else 0.6)
+	for k in w.picks:
+		if k.kind in [1, 2, 3, 4] and k.fly <= 0.0:
+			var q: Vector2 = G.to_screen(k.pos)
+			if not near.has_point(q) and q.distance_to(G.MID) < 1900.0:
+				_pointer(q, Color(0.86, 0.68, 0.24) if k.kind != 2 else Color(0.5, 0.72, 0.42), 0.85, 0.9)
+	if G.show.challenge.get("id", "") == "spot":
+		var q: Vector2 = G.to_screen(G.show.challenge.pos)
+		if not near.has_point(q):
+			_pointer(q, G.PAPER, 1.4, 1.0)
+
+
+func _pointer(q: Vector2, c: Color, sc: float, al: float) -> void:
+	var d := q - G.MID
+	var at := Vector2(clampf(q.x, 34.0, 1886.0), clampf(q.y, 166.0, 1014.0))
+	draw_set_transform(at + Vector2(3, 4), d.angle(), Vector2.ONE * sc)
+	var pts := PackedVector2Array([Vector2(17, 0), Vector2(-5, -15), Vector2(-3, -6), Vector2(-19, -5), Vector2(-18, 6), Vector2(-3, 6), Vector2(-6, 15)])
+	draw_colored_polygon(pts, Color(0, 0, 0, 0.45 * al))
+	draw_set_transform(at, d.angle(), Vector2.ONE * sc)
+	draw_colored_polygon(pts, Color(c, al))
+	draw_set_transform(Vector2.ZERO)
 
 
 func _boss_bar() -> void:
@@ -715,7 +766,7 @@ func _row(y: float, on: bool, left_s: String, right_s: String) -> void:
 func _settings() -> void:
 	var y := _panel("SETTINGS", 640)
 	var s: Dictionary = G.settings
-	var rows := [["MUSIC", "< %d%% >" % int(s.music * 100)], ["SOUND EFFECTS", "< %d%% >" % int(s.sfx * 100)], ["HOST'S VOICE (SPOKEN)", "ON" if s.voice else "OFF"],
+	var rows := [["MUSIC", "< %d%% >" % int(s.music * 100)], ["SOUND EFFECTS", "< %d%% >" % int(s.sfx * 100)], ["THE HOST", "< %d%% >" % int(s.host * 100)],
 		["SCREEN SHAKE", "< %d%% >" % int(s.shake * 100)], ["BRIGHT FLASHES", "ON" if s.flash else "OFF"], ["FILM GRAIN", "ON" if s.crt else "OFF"], ["FULLSCREEN", "ON" if s.fullscreen else "OFF"], ["BACK", ""]]
 	for i in rows.size():
 		_row(y + 48 + i * 62, G.main.panel_i == i, rows[i][0], rows[i][1])

@@ -13,11 +13,18 @@ var started := false
 var peak := 0
 var state_was := -1
 var strafe := 1.0
+var _rec := {}
 
 
 func _ready() -> void:
 	get_window().unfocusable = true
 	G.main.god = G.args.has("god")
+	if G.args.has("mix"):  # how loud is everybody? (dB, over the whole run)
+		for b in ["Host", "Music", "Sfx", "Master"]:
+			var e := AudioEffectRecord.new()
+			AudioServer.add_bus_effect(AudioServer.get_bus_index(b), e)
+			e.set_recording_active(true)
+			_rec[b] = e
 	if G.args.has("input"):
 		add_child(load("res://tests/input_test.gd").new())
 		G.args["title"] = ""
@@ -49,7 +56,7 @@ func think(p) -> Array:
 				flee += (p.pos - h.pos).normalized() * 3.0
 	var mv := flee
 	if flee.length() < 0.6:
-		var goal := G.CENTER
+		var goal: Vector2 = p.pos
 		var pd := 520.0
 		for k in w.picks:
 			var d: float = k.pos.distance_to(p.pos)
@@ -57,12 +64,14 @@ func think(p) -> Array:
 				pd = d
 				goal = k.pos
 		mv += (goal - p.pos).limit_length(120.0) / 120.0
-	mv += (G.CENTER - p.pos) / 900.0
+	mv += (G.CENTER - p.pos) / 2600.0
+	if best and bd > 620.0:
+		mv += (best.pos - p.pos).normalized() * 0.8
 	if randf() < 0.01:
 		strafe = -strafe
 	mv += p.aim.orthogonal() * 0.35 * strafe
 	var aim: Vector2 = (best.pos + best.vel * 0.12 - p.pos).normalized() if best else p.aim
-	return [mv.limit_length(1.0), aim, best != null, flee.length() > 2.4, w.enemies.size() > 34 or (p.strikes == 2 and flee.length() > 2.0)]
+	return [mv.limit_length(1.0), aim, best != null and bd < 1100.0, flee.length() > 2.4, w.enemies.size() > 34 or (p.strikes == 2 and flee.length() > 2.0)]
 
 
 func _process(dt: float) -> void:
@@ -116,12 +125,15 @@ func _process(dt: float) -> void:
 		var im := get_viewport().get_texture().get_image()
 		if G.args.has("crop"):  # native pixels around the contestant
 			var k := im.get_width() / 1920.0
-			var q: Vector2 = (G.world.players[0].pos if G.world.players.size() > 0 else G.CENTER) * k
+			var q: Vector2 = G.to_screen(G.world.players[0].pos if G.world.players.size() > 0 else G.CENTER) * k
 			im = im.get_region(Rect2i(Vector2i(q) - Vector2i(480, 270), Vector2i(960, 540)).intersection(Rect2i(Vector2i.ZERO, im.get_size())))
 		else:
 			im.resize(1280, 720, Image.INTERPOLATE_LANCZOS)
 		im.save_jpg("%s/%s_%03d.jpg" % [G.args.shots, G.args.get("tag", "s"), shot_i], 0.88)
 		shot_i += 1
 	if t > float(G.args.get("secs", "30")):
+		for b in _rec:
+			var w: AudioStreamWAV = _rec[b].get_recording()
+			w.save_to_wav("%s/mix_%s.wav" % [G.args.shots, b])
 		print("BOT DONE clout=%d kills=%d round=%d" % [G.show.clout, G.show.kills, m.round_i + 1])
 		get_tree().quit()

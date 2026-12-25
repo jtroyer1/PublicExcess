@@ -2,3 +2,6 @@
 tools/godot/
 shots/
 *.import
+voice/_*
+env/
+__pycache__/

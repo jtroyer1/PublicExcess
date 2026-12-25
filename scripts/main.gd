@@ -36,6 +36,7 @@ var _warp: ShaderMaterial
 var _tape: ShaderMaterial
 var _dark_a := 0.0
 var _parade := 0.0
+var _lead := Vector2.ZERO
 
 
 func _ready() -> void:
@@ -180,7 +181,6 @@ func start_game(n: int, from_round := 0) -> void:
 	credits = 3
 	won = false
 	next_twist = "none"
-	G.show.say("start", 3)
 	_enter_round()
 
 
@@ -194,8 +194,10 @@ func _enter_round() -> void:
 	Sfx.music("boss" if isb else "stage")
 	Sfx.pitch([1.0, 1.0595, 0.944][r.act] if not isb else 1.0)
 	Sfx.play("fanfare", -2)
-	if isb:
-		G.show.say("dazz" if r.boss == "dazz" else "boss", 3)
+	if r.has("call"):
+		G.show.raw_say(r.call, 3)
+	else:
+		G.show.say("syndication", 3)
 	for p in G.world.players:
 		if p.state == 2 and G.world.players.size() > 1:  # partners come back for the next round
 			p.state = 0
@@ -307,6 +309,8 @@ func _process(raw: float) -> void:
 			if st > 2.9:
 				G.world.guns_on = true
 				G.world.begin()
+				if round_i == 0 or G.world.room.has("boss"):
+					G.show.say("start" if round_i == 0 else ("dazz" if G.world.room.boss == "dazz" else "boss"), 2)
 				set_state(S.PLAY)
 		S.PLAY:
 			G.world.guns_on = true
@@ -360,7 +364,7 @@ func _process(raw: float) -> void:
 		S.OVER:
 			G.world.update(dt * 0.3)
 			if won and randf() < raw * 6.0:
-				G.fx.boom(Vector2(randf_range(200, 1720), randf_range(200, 900)), randf_range(80, 200), G.party(randi()), randf() < 0.6)
+				G.fx.boom(G.to_world(Vector2(randf_range(200, 1720), randf_range(200, 900))), randf_range(80, 200), G.party(randi()), randf() < 0.6)
 			if st > 2.0 and _hit("ok"):
 				if won:
 					won = false
@@ -376,6 +380,7 @@ func _process(raw: float) -> void:
 		Sfx.loop("beam", false)
 		G.show.hush()
 		Sfx.play("uiok", -4)
+	_camera(raw)
 	var u := Time.get_ticks_usec()
 	G.fx.update(dt, raw)
 	u = G.lap("fx", u)
@@ -388,18 +393,59 @@ func _process(raw: float) -> void:
 	_nav.clear()
 
 
+## Follows the contestants: a wide shot of the whole set first, then close enough to see their faces.
+func _camera(raw: float) -> void:
+	var w = G.world
+	var c := G.CENTER - Vector2(0, 48)
+	var z := 1.0
+	var box := Rect2()
+	var any := false
+	for p in w.players:
+		if p.state != 2:
+			box = box.expand(p.pos) if any else Rect2(p.pos, Vector2.ZERO)
+			any = true
+	if state in [S.LOAD, S.TITLE, S.ADS]:
+		G.cam = c
+		G.zoom = z
+		_lead = Vector2.ZERO
+		return
+	if not any:
+		return
+	c = box.get_center()
+	z = clampf(minf(1920.0 / (box.size.x + 620.0), 830.0 / (box.size.y + 520.0)), 0.5, 0.8)
+	if state == S.INTRO and st < 1.5:
+		z = 0.5
+	var want := Vector2.ZERO
+	if w.players.size() == 1:
+		want = w.players[0].aim * Vector2(130, 90)
+	_lead = _lead.lerp(want, G.damp(2.2, raw))
+	if state == S.INTRO and st <= raw * 1.5:
+		G.zoom = z
+	G.zoom = lerpf(G.zoom, z, G.damp(3.0, raw))
+	# keep the set in frame and clear of the scoreboard
+	c += _lead
+	var lo: Vector2 = G.CENTER - w.half + Vector2(840, 300) / G.zoom
+	var hi: Vector2 = G.CENTER + w.half - Vector2(840, 410) / G.zoom
+	c.x = clampf(c.x, lo.x, hi.x) if lo.x < hi.x else (lo.x + hi.x) * 0.5
+	c.y = clampf(c.y, lo.y, hi.y) if lo.y < hi.y else (lo.y + hi.y) * 0.5
+	G.cam = c if state == S.INTRO and st <= raw * 1.5 else G.cam.lerp(c, G.damp(7.0, raw))
+
+
 func _screen(raw: float) -> void:
 	var tr: float = G.fx.trauma
 	# a nudge, not an earthquake: at most a few pixels, and smooth
 	var amt: float = tr * tr * 5.0 * G.settings.shake
 	var q: float = G.hud.t * 31.0
-	_root.position = Vector2(sin(q) + 0.5 * sin(q * 1.7 + 1.0), sin(q * 1.23 + 2.0) + 0.5 * sin(q * 1.9)) * amt * 0.66
-	G.stage.shake(_root.position)
+	var nudge := Vector2(sin(q) + 0.5 * sin(q * 1.7 + 1.0), sin(q * 1.23 + 2.0) + 0.5 * sin(q * 1.9)) * amt * 0.66
+	# on the viewport, not the nodes: particles keep their type and speed in their transforms
+	get_viewport().canvas_transform = Transform2D(0.0, Vector2.ONE * G.zoom, 0.0, G.MID - G.cam * G.zoom + nudge)
+	G.stage.shake(nudge)
 	var arr := PackedVector4Array()
 	for i in 8:
 		if i < G.fx.waves.size():
 			var w: Array = G.fx.waves[i]
-			arr.append(Vector4(w[2].x, w[2].y, w[4] * w[0], w[3] * (1.0 - w[0] / w[1])))
+			var sp: Vector2 = G.to_screen(w[2])
+			arr.append(Vector4(sp.x, sp.y, w[4] * w[0] * G.zoom, w[3] * (1.0 - w[0] / w[1])))
 		else:
 			arr.append(Vector4.ZERO)
 	_warp.set_shader_parameter("waves", arr)
@@ -440,7 +486,7 @@ func _wheel(raw: float) -> void:
 				next_twist = Rooms.TWISTS[wheel_pick].id
 				Sfx.play("ding", 0)
 				Sfx.play("applause" if next_twist in ["jackpot", "happy", "none", "boom"] else "gasp", -3)
-				G.show.raw_say(Rooms.TWISTS[wheel_pick].name.capitalize() + "! " + Rooms.TWISTS[wheel_pick].desc, 3)
+				G.show.raw_say(Rooms.TWISTS[wheel_pick].call, 3)
 		2:
 			wheel_t += raw
 			if wheel_t > 2.3 or (wheel_t > 0.6 and _hit("ok")):
@@ -460,14 +506,14 @@ func _title(raw: float) -> void:
 	if _parade <= 0.0:
 		_parade = 0.55
 		var e = w.E.new()
-		e.setup([0, 0, 1, 2, 3, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15, 16].pick_random(), Vector2(-60, randf_range(300, 960)))
+		e.setup([0, 0, 1, 2, 3, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15, 16].pick_random(), G.to_world(Vector2(-60, randf_range(300, 960))))
 		e.a = Vector2(randf_range(120, 200), 0)
 		w.enemies.append(e)
 	for e in w.enemies:
 		e.t += raw
 		e.dir = Vector2.RIGHT
 		e.pos += e.a * raw
-		if e.pos.x > 1980:
+		if G.to_screen(e.pos).x > 1980:
 			e.dead = true
 		elif randf() < raw * 0.035:
 			e.dead = true
@@ -501,16 +547,14 @@ func _menus() -> void:
 		return
 	if panel == "settings":
 		var d := float(_hit("right")) - float(_hit("left"))
-		if go and panel_i in [0, 1, 3]:
+		if go and panel_i in [0, 1, 2, 3]:
 			d = -1.0 if _hit("click") and mouse().x < 1310 else 1.0
 		var s: Dictionary = G.settings
 		if d != 0.0 or go:
 			match panel_i:
 				0: s.music = clampf(snappedf(s.music + d * 0.1, 0.1), 0, 1)
 				1: s.sfx = clampf(snappedf(s.sfx + d * 0.1, 0.1), 0, 1)
-				2:
-					s.voice = not s.voice
-					G.show.hush()
+				2: s.host = clampf(snappedf(s.host + d * 0.1, 0.1), 0, 1)
 				3: s.shake = clampf(snappedf(s.shake + d * 0.25, 0.25), 0, 1.5)
 				4: s.flash = not s.flash
 				5: s.crt = not s.crt

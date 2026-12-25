@@ -19,11 +19,12 @@ var _track := ""
 var _want := ""
 var heat := 0.0
 var _duck := 0.0
+var _dip := 0.0
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	for b in ["Music", "Sfx"]:
+	for b in ["Music", "Sfx", "Host"]:
 		AudioServer.add_bus()
 		var i := AudioServer.bus_count - 1
 		AudioServer.set_bus_name(i, b)
@@ -40,6 +41,30 @@ func _ready() -> void:
 	var lp := AudioEffectLowPassFilter.new()
 	lp.cutoff_hz = 4600.0
 	AudioServer.add_bus_effect(AudioServer.get_bus_index("Music"), lp)
+	# the host has the good microphone, the big amplifier and an empty warehouse to shout in
+	var hb := AudioServer.get_bus_index("Host")
+	var eq := AudioEffectEQ6.new()
+	for q in [[0, -9.0], [1, 3.0], [2, 0.0], [3, 2.0], [4, 4.0], [5, -2.0]]:
+		eq.set_band_gain_db(q[0], q[1])
+	AudioServer.add_bus_effect(hb, eq)
+	var sl := AudioEffectDelay.new()
+	sl.tap1_delay_ms = 115.0
+	sl.tap1_level_db = -15.0
+	sl.tap1_pan = -0.35
+	sl.tap2_delay_ms = 210.0
+	sl.tap2_level_db = -21.0
+	sl.tap2_pan = 0.35
+	AudioServer.add_bus_effect(hb, sl)
+	var hr := AudioEffectReverb.new()
+	hr.room_size = 0.72
+	hr.damping = 0.55
+	hr.wet = 0.11
+	hr.dry = 1.0
+	AudioServer.add_bus_effect(hb, hr)
+	var hl := AudioEffectHardLimiter.new()
+	hl.ceiling_db = -1.0
+	hl.pre_gain_db = 7.0
+	AudioServer.add_bus_effect(hb, hl)
 	AudioServer.add_bus_effect(0, AudioEffectHardLimiter.new())
 	for i in 28:
 		var p := AudioStreamPlayer.new()
@@ -62,7 +87,7 @@ func _exit_tree() -> void:
 
 
 func apply_volume() -> void:
-	for b in [["Music", G.settings.music], ["Sfx", G.settings.sfx]]:
+	for b in [["Music", G.settings.music], ["Sfx", G.settings.sfx], ["Host", G.settings.host]]:
 		var i := AudioServer.get_bus_index(b[0])
 		AudioServer.set_bus_volume_db(i, linear_to_db(maxf(b[1], 0.0001)))
 		AudioServer.set_bus_mute(i, b[1] <= 0.01)
@@ -82,9 +107,12 @@ func _process(dt: float) -> void:
 			_ma.stop()
 			_mb.stop()
 	_duck = maxf(0.0, _duck - dt)
-	var d := -9.0 if _duck > 0.0 else 0.0
-	_ma.volume_db = lerpf(_ma.volume_db, -5.0 + d, G.damp(8, dt))
-	_mb.volume_db = lerpf(_mb.volume_db, linear_to_db(clampf(heat, 0.001, 1.0)) - 6.0 + d, G.damp(5, dt))
+	# when the host speaks, everybody else pipes down
+	_dip = move_toward(_dip, 1.0 if _duck > 0.0 and G.settings.host > 0.01 else 0.0, dt * (9.0 if _duck > 0.0 else 3.0))
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Sfx"), linear_to_db(maxf(G.settings.sfx, 0.0001)) - 5.0 * _dip)
+	var d := -6.0 if _duck > 0.0 else 0.0
+	_ma.volume_db = lerpf(_ma.volume_db, 1.0 + d, G.damp(8, dt))
+	_mb.volume_db = lerpf(_mb.volume_db, linear_to_db(clampf(heat, 0.001, 1.0)) + d, G.damp(5, dt))
 
 
 func music(n: String) -> void:

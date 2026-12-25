@@ -3,8 +3,8 @@
 A twin-stick arena shooter about a deadly TV game show with no budget, broadcast live from a condemned
 furniture warehouse. Clear the room, grab the prizes, survive the host.
 
-An original homage to the arcade room-clearers of the early nineties. Everything on screen is built in code and every sound is
-synthesised at start-up: there are no asset files.
+An original homage to the arcade room-clearers of the early nineties. Everything on screen is built in code and every sound effect and
+all the music is synthesised at start-up. The only asset files are the host's recorded lines (`voice/`).
 
 ## Play
 
@@ -27,7 +27,10 @@ Two contestants: player 1 on keyboard and mouse, player 2 on a gamepad, or two g
 - A hit is a strike, and winds the clock back. Three strikes costs a life.
 - 15 rounds in 3 acts with 4 bosses, then endless syndication.
 - 17 kinds of enemy, 10 pick-up weapons, 3 showstoppers, 6 power-ups, 8 prizes, bonus challenges, and the Wheel of Oh No between rounds.
-- The host is spoken with the system's text-to-speech voice. Turn it off in Settings, along with shake, flashes and film grain.
+- The arena is bigger than the screen. The camera follows you (or frames both of you), and scraps of tape at the edges point at what is
+  out of shot: red for enemies, green for weapons, gold for everything else.
+- Dazz, your host, has a line for everything: see `voice/README.md` for how he was recorded. His volume is in Settings, along with
+  shake, flashes and film grain.
 
 ## Where things are
 
@@ -40,6 +43,7 @@ Two contestants: player 1 on keyboard and mouse, player 2 on a gamepad, or two g
 | `scripts/rooms.gd` | rounds, enemy mixes, wheel twists |
 | `scripts/show.gd` | host, clock, challenges, prizes, chat |
 | `scripts/sfx.gd` | synthesised sound and music |
+| `voice/` | the host's recordings, and the script that makes them |
 
 ## Tests
 

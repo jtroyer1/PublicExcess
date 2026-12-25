@@ -23,7 +23,7 @@ var decal_tex: Texture2D
 
 func _ready() -> void:
 	_vp = SubViewport.new()
-	_vp.size = Vector2i(1920, 1080)
+	_vp.size = Vector2i(G.WORLD)
 	_vp.transparent_bg = true
 	_vp.disable_3d = true
 	_vp.render_target_clear_mode = SubViewport.CLEAR_MODE_ONCE
@@ -39,7 +39,7 @@ func _ready() -> void:
 		mm.use_custom_data = true
 		mm.mesh = QuadMesh.new()
 		mm.instance_count = MAXP
-		mm.custom_aabb = AABB(Vector3(-4000, -4000, -1), Vector3(8000, 8000, 2))
+		mm.custom_aabb = AABB(Vector3(-4000, -4000, -1), Vector3(12000, 10000, 2))
 		for j in MAXP:
 			mm.set_instance_custom_data(j, Color(0, 0, 1, 0))
 		var mi := MultiMeshInstance2D.new()
@@ -181,7 +181,7 @@ func _draw_top() -> void:
 		var pop := 1.0 + 0.35 * pow(maxf(0.0, 1.0 - k * 5.0), 2.0)
 		var c: Color = f[5]
 		c.a = clampf((1.0 - k) * 3.0, 0.0, 1.0)
-		_top.draw_set_transform(f[2] + Vector2(0, -46.0 * k), f[6], Vector2.ONE * pop)
+		_top.draw_set_transform(f[2] + Vector2(0, -46.0 * k), f[6], Vector2.ONE * pop / G.zoom)
 		G.text(_top, Vector2(2, 2), f[3], int(f[4] * 0.82), Color(0, 0, 0, c.a * 0.8), 1, 0)
 		G.text(_top, Vector2.ZERO, f[3], int(f[4] * 0.82), c, 1, 5)
 	_top.draw_set_transform(Vector2.ZERO)

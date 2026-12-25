@@ -119,13 +119,15 @@ func update(dt: float) -> void:
 				w.hit_enemy(o, 4.0, kb.normalized() * 300.0)
 	if stun > 0.0:
 		stun -= dt
-		bounds()
+		bounds(dt)
 		return
 	target = w.nearest_player(pos)
 	var tp: Vector2 = target.pos if target else G.CENTER
 	var to := tp - pos
 	var dist := maxf(to.length(), 0.01)
 	dir = to / dist
+	if dist > 1080.0:  # nobody gets shot from out of frame
+		cd = maxf(cd, 0.3)
 	var want := Vector2.ZERO
 	var steer := 6.0
 	match kind:
@@ -157,7 +159,7 @@ func update(dt: float) -> void:
 				cd = 1.5
 				if state % 2 == 0:  # teleport, naturally right where you wanted to be
 					G.fx.sparks(pos, 14, col, 300)
-					pos = w.random_spot(60.0, 230.0)
+					pos = w.near_action(240.0, 620.0, 60.0)
 					G.fx.sparks(pos, 14, col, 300)
 					G.fx.ring(pos, 60, col)
 					Sfx.play("beep", -12, 1.6)
@@ -210,7 +212,7 @@ func update(dt: float) -> void:
 					cd = randf_range(1.6, 2.8)
 					G.fx.ring(pos, 60, G.CYAN)
 		DOUBLE:  # does everything you do, backwards and in heels
-			var mirror: Vector2 = G.CENTER * 2.0 - tp
+			var mirror: Vector2 = tp + (G.CENTER * 2.0 - tp * 2.0).limit_length(680.0)
 			want = ((mirror - pos) * 5.0).limit_length(spd)
 			steer = 10.0
 			if cd <= 0.0 and entered:
@@ -235,7 +237,7 @@ func update(dt: float) -> void:
 			if st > 1.7 or a == Vector2.ZERO:
 				st = 0.0
 				a = (tp - pos).normalized().rotated(randf_range(-0.5, 0.5))
-				if entered:
+				if entered and dist < 1080.0:
 					w.enemy_shot(1, pos, dir * 210.0, G.PAPER)
 			want = a.rotated(sin(st * 3.7) * 0.8) * spd
 			steer = 3.5
@@ -249,7 +251,7 @@ func update(dt: float) -> void:
 						p.hurt("a boom operator")
 		PINATA:
 			want = (-dir if dist < 420.0 else dir.orthogonal()) * spd
-			want += (G.CENTER - pos).normalized() * spd * smoothstep(300.0, 600.0, pos.distance_to(G.CENTER)) * 1.3
+			want += (G.CENTER - pos).normalized() * spd * smoothstep(700.0, 1200.0, pos.distance_to(G.CENTER)) * 1.3
 			steer = 4.0
 			if t > 15.0:
 				dead = true
@@ -278,10 +280,12 @@ func update(dt: float) -> void:
 			if cd <= 0.0 and entered:
 				cd = 0.42
 				w.puddle(pos, 30.0, 5.0, 1)
+	if kind not in [DOUBLE, PINATA, GUST] and state != 2:  # late for their cue
+		want *= 1.0 + 0.7 * smoothstep(650.0, 1300.0, dist)
 	vel = vel.lerp(want * slow, G.damp(steer, dt))
 	slow = move_toward(slow, 1.0, dt * 1.5)
 	pos += vel * dt
-	bounds()
+	bounds(dt)
 	if target and harmful() and dist < (r + target.r) * 0.86 and kind != BUZZ:
 		target.hurt(self)
 
@@ -290,13 +294,13 @@ func pole_tip() -> Vector2:
 	return pos + Vector2.from_angle(t * 2.1 * (1.0 if sd > 0.5 else -1.0)) * 168.0
 
 
-func bounds() -> void:
+func bounds(dt: float) -> void:
 	var w = G.world
 	if not entered:
 		if w.sdf(pos) < -r:
 			entered = true
 		else:
-			pos += (G.CENTER - pos).normalized() * 2.4  # nudge in from the wings
+			pos += (G.CENTER - pos).normalized() * 290.0 * dt  # nudge in from the wings
 		return
 	var p2: Vector2 = w.keep_in(pos, r)
 	if p2 != pos:

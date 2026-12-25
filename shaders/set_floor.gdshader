@@ -3,6 +3,8 @@ shader_type spatial;
 uniform sampler2D decals : source_color, filter_linear, repeat_disable;
 uniform sampler2D marks : source_color, filter_linear, repeat_disable;
 uniform vec2 center;
+uniform vec2 world = vec2(3840.0, 2160.0);
+uniform vec3 cam = vec3(1920.0, 1080.0, 1.0); // what the marks viewport is looking at: xy centre, z zoom
 uniform vec2 half_size;
 uniform float corner = 80.0;
 uniform int theme = 0;
@@ -65,7 +67,7 @@ void surface(vec2 p, out vec3 c, out float h, out float r) {
 			c = mix(c, vec3(0.09, 0.075, 0.06) * (0.6 + grain), rot * 0.8);
 			h = smoothstep(0.0, 3.0, gap) * 0.7 + grain * 0.12 + hash(id) * 0.12 * rot; r = mix(0.38 + 0.25 * grain, 0.95, rot);
 		} else { // the last set: bare floor, a clock in leftover road paint
-			float rad = length(p); float a = atan(p.y, p.x) / 6.28318;
+			float rad = length(p) * 0.52; float a = atan(p.y, p.x) / 6.28318;
 			float paint = smoothstep(4.0, 2.0, abs(rad - 346.0) - 5.0);
 			float tk = abs(fract(a * 12.0 + 0.5) - 0.5) / 12.0 * 6.28318 * rad;
 			paint = max(paint, step(tk, 9.0) * step(286.0, rad) * step(rad, 336.0));
@@ -96,13 +98,13 @@ void surface(vec2 p, out vec3 c, out float h, out float r) {
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 
 void fragment() {
-	vec2 px = vec2(wp.x * 100.0 + 960.0, wp.z * squash * 100.0 + 540.0);
+	vec2 px = vec2(wp.x * 100.0, wp.z * squash * 100.0) + center;
 	vec2 p = px - center;
 	vec3 c; float h; float r; vec3 c2; float hx; float hy; float r2;
 	surface(p, c, h, r);
 	surface(p + vec2(1.5, 0.0), c2, hx, r2);
 	surface(p + vec2(0.0, 1.5), c2, hy, r2);
-	vec2 uv = px / vec2(1920.0, 1080.0);
+	vec2 uv = px / world;
 	float bump = 0.55;
 	vec4 dc = texture(decals, uv);
 	if (dc.a > 0.003) {
@@ -111,7 +113,7 @@ void fragment() {
 		float wet = clamp(dc.a * 1.3, 0.0, 1.0) * step(dcol.g * 1.8, dcol.r); // only the red stuff is wet
 		r = mix(r, 0.16, wet); bump *= 1.0 - 0.7 * wet;
 	}
-	vec4 mk = texture(marks, uv);
+	vec4 mk = texture(marks, (px - cam.xy) * cam.z / vec2(1920.0, 1080.0) + 0.5);
 	c = mix(c, mk.rgb / max(mk.a, 0.02), mk.a);
 	ALBEDO = c;
 	ROUGHNESS = r;

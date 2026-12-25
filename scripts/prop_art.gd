@@ -100,14 +100,14 @@ static func label(p, k) -> void:
 	if k.fly > 0.0 or (k.life < 3.0 and fmod(k.life, 0.24) < 0.1):
 		return
 	if k.kind == 2:
-		tape(p, k.pos + Vector2(0, 40), G.world.Player.WEAPONS[k.id].name.to_lower(), 14, 0.05 * sin(k.pos.x))
+		tape(p, k.pos + Vector2(0, 40), G.world.Player.WEAPONS[k.id].name.to_lower(), int(14.0 / G.zoom), 0.05 * sin(k.pos.x))
 	elif k.kind == 3:
-		tape(p, k.pos + Vector2(0, 36), POWERS[k.id].to_lower(), 14, 0.05 * sin(k.pos.x), PCOL[k.id].lightened(0.35))
+		tape(p, k.pos + Vector2(0, 36), POWERS[k.id].to_lower(), int(14.0 / G.zoom), 0.05 * sin(k.pos.x), PCOL[k.id].lightened(0.35))
 	elif k.kind == 1:
-		p.at(k.pos + Vector2(0, -44 + 3.0 * sin(k.t * 5.0)))
+		p.at(k.pos + Vector2(0, -44 + 3.0 * sin(k.t * 5.0)), 0.0, Vector2.ONE / G.zoom)
 		p.poly(PackedVector2Array([Vector2(-8, -9), Vector2(8, -9), Vector2(0, 5)]), Color(0.86, 0.7, 0.3, 0.9))
 	elif k.kind == 4:
-		tape(p, k.pos + Vector2(0, 30), "drink", 13, 0.04)
+		tape(p, k.pos + Vector2(0, 30), "drink", int(13.0 / G.zoom), 0.04)
 
 
 static func shot(p, s, t: float) -> void:
@@ -188,13 +188,13 @@ static func haz_over(p, h, t: float) -> void:
 			var fade := clampf((h.life - h.t) * 6.0, 0, 1)
 			p.at(h.pos, h.ang)
 			if h.t < h.delay:
-				p.box(0, -1.5, 2200, 3, Color(0.85, 0.12, 0.08, 0.45 + 0.4 * sin(t * 40.0)))
-				p.box(0, -h.w * 0.5, 2200, h.w, Color(0.7, 0.1, 0.06, 0.1))
+				p.box(0, -1.5, 3600, 3, Color(0.85, 0.12, 0.08, 0.45 + 0.4 * sin(t * 40.0)))
+				p.box(0, -h.w * 0.5, 3600, h.w, Color(0.7, 0.1, 0.06, 0.1))
 			else:
 				var w: float = h.w * fade * (1.0 + 0.06 * sin(t * 50.0))
-				p.box(0, -w * 0.62, 2200, w * 1.24, Color(0.95, 0.5, 0.2, 0.22))
-				p.box(0, -w * 0.42, 2200, w * 0.84, Color(1.0, 0.72, 0.4, 0.62))
-				p.box(0, -w * 0.18, 2200, w * 0.36, Color(1.0, 0.95, 0.84))
+				p.box(0, -w * 0.62, 3600, w * 1.24, Color(0.95, 0.5, 0.2, 0.22))
+				p.box(0, -w * 0.42, 3600, w * 0.84, Color(1.0, 0.72, 0.4, 0.62))
+				p.box(0, -w * 0.18, 3600, w * 0.36, Color(1.0, 0.95, 0.84))
 
 
 ## Catalogue photo for the results sheet.

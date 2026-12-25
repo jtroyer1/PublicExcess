@@ -7,33 +7,35 @@ const PRIZES := [
 	["A TROPHY FOR WINNING THIS TROPHY", 3000], ["A GEM OF QUESTIONABLE PROVENANCE", 8000], ["A SOLID GOLD TOILET, LIGHTLY USED", 11000],
 	["A LLAMA NAMED GERALD", 6500], ["A MYSTERY BOX (IT'S HUMMING)", 5000],
 ]
+# Every line here, every weapon "yell", every twist and round "call" has a recording in voice/, named by the
+# hash of its text. Change a line and it needs recording again: see voice/README.md.
 const LINES := {
-	"title": ["Good evening. It is nearly Overkill O'Clock. Please ignore the smell.", "Live from the warehouse. The one with the police tape. We took the tape down."],
-	"start": ["Contestants, you signed the waiver. It was on the back of a takeaway menu.", "Three strikes and you're out. The door is behind the filing cabinet.", "Remember, the prizes are real. The set is not. Do not lean on the set."],
-	"kill": ["Ooh. His mother is in tonight.", "That's coming out of the deposit.", "We had one mop. It was him.", "He was only here for the free sandwich.", "Cleanup on, well, everywhere.", "He'd worked here nine years. Nobody knew his name.", "Lovely. Horrible. Lovely.", "That was the caterer."],
-	"multi": ["The cleaner has left. Not just the room.", "We are going to need more extras. And more bin bags.", "I'm told that's a record. I'm told not to say what for.", "Front row, that's why we gave you the ponchos."],
-	"strike": ["Strike. We have a first aid tin. It has biscuits in it.", "Ooh. Walk it off. Or crawl. Crawling's fine.", "Medic? No? No. We let the medic go.", "That's a strike. Mind the carpet, it's rented."],
-	"death": ["And they're all over the set tonight.", "We'd show that again, but the tape machine's broken.", "Send in the understudy. The other understudy.", "They died doing what they signed for."],
-	"overkill": ["That's twelve. It's Overkill O'Clock. Somebody kill the lights.", "The clock has struck. Fire regulations no longer apply."],
-	"weapon": ["Careful with that. It's borrowed.", "The props department would like it noted that they advised against this."],
-	"prize": ["You've won that. You'll have to carry it yourself.", "What a prize. The sticker says four ninety-nine. Ignore the sticker.", "Congratulations. Please don't ask whose it was."],
-	"clear": ["That's the room. Somebody get the lights. Somebody get the hose.", "And that's a wrap. And that's a body bag. We buy them in bulk.", "Well done. Mind the wet bit. All the wet bits."],
-	"low": ["We're losing them. Quick, hurt something.", "Viewers are switching to the fishing."],
-	"wheel": ["It's the Wheel of Oh No. My brother-in-law made it. Shoot it to stop it.", "Round it goes. It isn't balanced. Shoot the wheel, please."],
-	"boss": ["Sweeps week. We've spent the entire budget on this next one.", "Our next guest needs no introduction. He needs a ramp."],
-	"dazz": ["Fine. I'll do it myself. I do everything else round here."],
-	"dazz2": ["Overtime. I'm not being paid for this. Nobody is."],
-	"part": ["That came right off. That was load bearing."],
-	"wind": ["That's the industrial fan. We could not afford weather."],
-	"challenge": ["Bonus challenge. There's a voucher in it.", "Word from the sponsor. He'd like to see something."],
-	"chwin": ["Challenge complete. I now have to find you a prize.", "They did it. Applause. The sign's on, people. Applause."],
-	"chlose": ["Challenge failed. Good. We didn't have the prize.", "Oh dear. Oh well."],
-	"special": ["Now that cost money.", "The insurance people have stopped answering the phone."],
-	"continue": ["Leaving so soon? There's another one of you in the van."],
-	"over": ["That's all we have time for. And all we have contestants for.", "Goodnight. Please leave by the hole in the wall."],
-	"win": ["You've beaten the host, the house and the health inspector. The show is yours. So is the debt."],
-	"ad": ["We'll be back after these. They paid in cash."],
-	"pinata": ["That's a loose piñata. It has my car keys in it."],
+	"title": ["Goooood evening, ladies, gentlemen and creditors! It is almost... Overkill O'Clock!", "Live! From a condemned furniture warehouse! It's the show they begged us not to make!", "Welcome, welcome, welcome! Big guns! Cheap prizes! No refunds!"],
+	"start": ["Contestants! You signed the waiver! On the back of a takeaway menu!", "Three strikes and you are out! Through the hole in the wall!", "The guns are real! The prizes are real! The set is plywood! Let's! Play!"],
+	"kill": ["Ohhh! His mother is in the audience!", "And that is coming out of the deposit!", "We had one mop, ladies and gentlemen! It was him!", "He only came for the free sandwich!", "Clean-up on aisle everywhere!", "Nine years on the crew! Nobody knew his name!", "Beautiful! Horrible! Beautiful!", "Ooh! That was the caterer!", "Give him a hand, folks! He's missing one!"],
+	"multi": ["What a massacre! What a show! What is that smell?", "Front row! That is why we gave you the ponchos!", "That's a station record! Please do not tell the station!", "More extras! We need more extras! And bigger bags!"],
+	"strike": ["Steeee-rike! That is going to leave a mark!", "Ohhh! Right in the contestant!", "Is there a doctor in the house? No? Fantastic! Play on!", "Strike! Mind the carpet, it's rented!"],
+	"death": ["And they are all over the stage tonight, folks!", "Send in the understudy! The other understudy!", "Down goes the contestant! What a finish! What a mess!", "They died doing what they signed for!"],
+	"overkill": ["The clock strikes twelve! It's! Overkill! O'Clock!", "This is it! Kill the lights! Kill everything! It's Overkill O'Clock!"],
+	"prize": ["You've won it! You carry it!", "What a prize! Do not look at the price sticker!", "Congratulations! Do not ask whose it was!"],
+	"clear": ["That's the room! Somebody get the hose!", "And that's a wrap! And that's a body bag! We buy them in bulk!", "What a round! Mind the wet bit! All the wet bits!"],
+	"low": ["We're losing them, folks! Quick! Hurt something!", "They're switching to the fishing channel! Do something!"],
+	"wheel": ["It's time! For the Wheel! Of! Oh! No!", "Round and round it goes! My brother-in-law built it! Shoot the wheel!"],
+	"boss": ["Sweeps week, everybody! We spent the entire budget on this one!", "Our next guest needs no introduction! He needs a ramp!"],
+	"dazz": ["You want something done right? Then you kill the contestant yourself!"],
+	"dazz2": ["Overtime! I am not leaving this stage! And neither! Are! You!"],
+	"part": ["That came right off! That was load-bearing!"],
+	"wind": ["Hold on to your wigs! That is an industrial fan!"],
+	"challenge": ["Bonus challenge! There's a voucher in it!", "Sudden sponsor challenge! Impress the man with the money!"],
+	"chwin": ["They did it! I am furious! I mean, congratulations!", "Challenge complete! Applause! The sign is on, people! Applause!"],
+	"chlose": ["Ohhh, so close! Not really! Terrible!", "Challenge failed! Thank goodness! We never had the prize!"],
+	"special": ["Now that! Is a showstopper!", "The insurance people have stopped answering the phone!"],
+	"continue": ["Leaving so soon? We've got another one of you in the van!"],
+	"over": ["That's all we have time for! And all the contestants we have!", "Goodnight, everybody! Leave by the hole in the wall!"],
+	"win": ["You beat the host! You beat the house! You beat the health inspector! The show! Is! Yours!"],
+	"ad": ["Don't you dare touch that dial! They paid us in cash!"],
+	"pinata": ["Loose piñata! Loose piñata! It has my car keys!"],
+	"syndication": ["You thought it was over? Welcome to syndication, baby! It never ends!", "Another night! Another body count! Let's go again!"],
 }
 const NAMES := ["xX_popcorn_Xx", "gran_of_doom", "bleachers_bob", "LaserTina", "dave_unit9", "notarobot_4", "mildly_haunted", "couchgoblin", "SnackLord", "ad_break_enjoyer", "kevin?", "judge_mental", "MoistCritter", "stage_mum_99", "voidwatcher"]
 const CHAT := {
@@ -62,17 +64,20 @@ var kills := 0
 var strikes_taken := 0
 var next_life := 120000
 var excitement := 0.0
-var _voice := ""
+var _host: AudioStreamPlayer
+var _bags := {}
+var _waiting := ""
+var _wait_t := 0.0
 var _quip := 5.0
 var _chat_t := 0.0
 var _low := 0.0
 
 
 func _ready() -> void:
-	if DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
-		var v := DisplayServer.tts_get_voices_for_language("en")
-		if v.size() > 0:
-			_voice = v[0]
+	_host = AudioStreamPlayer.new()
+	_host.bus = "Host"
+	_host.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(_host)
 
 
 func reset() -> void:
@@ -99,24 +104,44 @@ func mult() -> int:
 ## Host line. pri 0 chatter, 1 normal, 2 important, 3 shut up and listen.
 func say(key: String, pri := 1) -> void:
 	if cap_t > 0.0 and pri <= cap_pri and pri < 3:
+		if pri == 2:  # worth waiting for
+			_waiting = key
+			_wait_t = 5.0
 		return
-	raw_say(LINES[key].pick_random() if LINES.has(key) else key, pri)
+	if not LINES.has(key):
+		raw_say(key, pri)
+		return
+	# work through all the material before repeating any of it
+	var bag: Array = _bags.get(key, [])
+	if bag.is_empty():
+		bag = LINES[key].duplicate()
+		bag.shuffle()
+		if bag.size() > 1 and bag[-1] == caption:
+			bag.push_front(bag.pop_back())
+	_bags[key] = bag
+	raw_say(bag.pop_back(), pri)
 
 
 func raw_say(s: String, pri := 1) -> void:
+	if pri == 3:
+		_waiting = ""
 	caption = s
 	cap_dur = 1.3 + s.length() * 0.058
+	if G.settings.host > 0.01:
+		var f := "res://voice/%s.ogg" % s.md5_text().left(10)
+		var v := AudioStreamOggVorbis.load_from_file(f) if FileAccess.file_exists(f) else null
+		if v:
+			_host.stream = v
+			_host.play()
+			cap_dur = v.get_length() + 0.35
+			Sfx.duck(cap_dur)
 	cap_t = cap_dur
 	cap_pri = pri
-	if G.settings.voice and _voice != "":
-		DisplayServer.tts_stop()
-		DisplayServer.tts_speak(s, _voice, 0 if G.args.has("mute") else int(75 * G.settings.sfx), 0.85, 1.12)
-		Sfx.duck(cap_dur * 0.8)
 
 
 func hush() -> void:
-	if _voice != "":
-		DisplayServer.tts_stop()
+	_waiting = ""
+	_host.stop()
 
 
 func chatter(kind: String, n := 1) -> void:
@@ -128,6 +153,12 @@ func chatter(kind: String, n := 1) -> void:
 
 func update(dt: float) -> void:
 	cap_t = maxf(0.0, cap_t - dt)
+	_wait_t -= dt
+	if _waiting != "" and cap_t <= 0.0:
+		var k := _waiting
+		_waiting = ""
+		if _wait_t > 0.0:
+			say(k, 2)
 	shown_clout = lerpf(shown_clout, clout, G.damp(9.0, dt))
 	if absf(shown_clout - clout) < 2.0:
 		shown_clout = clout
@@ -143,7 +174,7 @@ func update(dt: float) -> void:
 		combo_t -= dt
 		if combo_t <= 0.0:
 			if combo >= 25:
-				G.fx.say(G.CENTER + Vector2(0, -120), "%d CHAIN!" % combo, 60, G.PINK, 1.2)
+				G.fx.say(G.cam + Vector2(0, -190), "%d CHAIN!" % combo, 60, G.PINK, 1.2)
 				clout += combo * 100
 				Sfx.play("applause", -5)
 				if _quip < 2.0:
@@ -162,7 +193,7 @@ func play_update(dt: float) -> void:
 		if int(overkill) != before:
 			Sfx.play("tick", 0, 0.8)
 		if randf() < dt * 20.0:
-			G.fx.confetti(Vector2(randf_range(150, 1770), 200), 2, 200, 3.0)
+			G.fx.confetti(G.to_world(Vector2(randf_range(150, 1770), 200)), 2, 200, 3.0)
 		if overkill <= 0.0:
 			overkill = 0.0
 			clock = 3.0
@@ -203,7 +234,7 @@ func on_kill(e) -> void:
 	if randf() < 0.07:
 		chatter("kill")
 	if _quip <= 0.0 and randf() < 0.12:
-		_quip = randf_range(8, 14)
+		_quip = randf_range(13, 22)
 		say("kill", 0)
 		if randf() < 0.4:
 			Sfx.play("laugh", -9)
@@ -217,7 +248,7 @@ func _strike_twelve() -> void:
 	excitement = 1.0
 	G.fx.freeze = 0.25
 	G.fx.flash(G.GOLD, 0.8)
-	G.fx.wave(G.CENTER, 80, 1700, 0.9)
+	G.fx.wave(G.cam, 80, 1700, 0.9)
 	G.fx.shake(0.8)
 	Sfx.play("bell", 2)
 	Sfx.play("siren", -8)
@@ -327,7 +358,7 @@ func _challenges(dt: float) -> void:
 	challenge.t -= dt
 	if challenge.id == "spot":
 		var a: float = challenge.t * 0.7 + challenge.sd
-		challenge.pos = G.CENTER + Vector2(cos(a) * w.half.x * 0.55, sin(a * 1.7) * w.half.y * 0.5)
+		challenge.pos = w.keep_in(challenge.base + Vector2(cos(a) * 420.0, sin(a * 1.7) * 190.0), 110.0)
 		for p in w.players:
 			if p.alive() and p.pos.distance_to(challenge.pos) < 120.0:
 				challenge.n += dt
@@ -340,22 +371,24 @@ func _challenges(dt: float) -> void:
 
 func _ch_start(id: String) -> void:
 	var w = G.world
+	var star = w.nearest_player(G.cam)
+	var here: Vector2 = star.pos if star else G.CENTER
 	match id:
 		"speed":
 			var g := 28 + mini(30, w.room.get("cap", 30) / 3)
 			challenge = {"id": id, "name": "SPEED ROUND", "desc": "Splat %d baddies!" % g, "t": 12.0, "n": 0.0, "goal": float(g)}
 		"spot":
-			challenge = {"id": id, "name": "SPOTLIGHT HOG", "desc": "Stay in the spotlight!", "t": 16.0, "n": 0.0, "goal": 7.0, "pos": G.CENTER, "sd": randf() * 6.0}
+			challenge = {"id": id, "name": "SPOTLIGHT HOG", "desc": "Stay in the spotlight!", "t": 16.0, "n": 0.0, "goal": 7.0, "pos": here, "base": here, "sd": randf() * 6.0}
 		"nohit":
 			challenge = {"id": id, "name": "DON'T TOUCH THE TALENT", "desc": "No strikes!", "t": 14.0, "n": 0.0, "goal": 1.0}
 		"pinata":
 			challenge = {"id": id, "name": "PIÑATA PANIC", "desc": "Pop it before it flees!", "t": 16.0, "n": 0.0, "goal": 1.0}
-			w.spawn(E.PINATA, w.random_spot(120, 300), 2)
+			w.spawn(E.PINATA, w.near_action(320.0, 700.0, 120.0), 2)
 			say("pinata", 2)
 		"cola":
 			challenge = {"id": id, "name": "PRODUCT PLACEMENT", "desc": "Drink 6 Grub Colas!", "t": 14.0, "n": 0.0, "goal": 6.0}
 			for i in 9:
-				w.drop(4, 0, w.random_spot(60, 100), 20)
+				w.drop(4, 0, w.near_action(200.0, 950.0), 20)
 				w.picks[-1].life = 14.0
 	challenge.max = challenge.t
 	challenge.age = 0.0

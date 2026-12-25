@@ -4,16 +4,16 @@ extends RefCounted
 enum { BLASTER, CONFETTI, PIE, CHICKEN, KARAOKE, VINYL, DISCO, HOLE, FEEDBACK, BOWLING, SHIRTS }
 const WEAPONS := [
 	{"name": "HOUSE BLASTER", "ammo": -1.0, "cd": 0.105, "col": Color(1.0, 0.85, 0.3), "yell": ""},
-	{"name": "CONFETTI CANNON", "ammo": 42.0, "cd": 0.34, "col": Color(1.0, 0.35, 0.7), "yell": "Confetti. Mostly staples."},
-	{"name": "PIE MORTAR", "ammo": 44.0, "cd": 0.3, "col": Color(1.0, 0.92, 0.75), "yell": "Those pies are from Tuesday."},
-	{"name": "HEN-SEEKING MISSILES", "ammo": 80.0, "cd": 0.17, "col": Color(1.0, 0.95, 0.35), "yell": "Rubber hens. Real explosives. Don't mix them up."},
-	{"name": "KARAOKE LASER", "ammo": 13.0, "cd": 0.0, "col": Color(0.3, 1.0, 0.95), "yell": "It cuts steel. It also does duets."},
-	{"name": "VINYL RIPPER", "ammo": 60.0, "cd": 0.19, "col": Color(0.75, 0.4, 1.0), "yell": "Those are my records. Those are my actual records."},
-	{"name": "DISCO INFERNO", "ammo": 8.0, "cd": 1.0, "col": Color(0.85, 0.95, 1.0), "yell": "We rented that ball. By the hour."},
-	{"name": "BLACK FRIDAY HOLE", "ammo": 7.0, "cd": 1.15, "col": Color(0.6, 0.25, 1.0), "yell": "I don't know what that is. It came with the building."},
-	{"name": "FEEDBACK MIC", "ammo": 55.0, "cd": 0.24, "col": Color(0.4, 0.75, 1.0), "yell": "Is this on? Oh. Ow. Yes."},
-	{"name": "BOWLING BALLISTICS", "ammo": 22.0, "cd": 0.42, "col": Color(0.35, 0.5, 1.0), "yell": "The bowling alley wants those back."},
-	{"name": "T-SHIRT GATLING", "ammo": 300.0, "cd": 0.034, "col": Color(0.6, 1.0, 0.3), "yell": "Unsold merchandise. We have nine thousand."},
+	{"name": "CONFETTI CANNON", "ammo": 42.0, "cd": 0.34, "col": Color(1.0, 0.35, 0.7), "yell": "The Confetti Cannon! It's mostly staples!"},
+	{"name": "PIE MORTAR", "ammo": 44.0, "cd": 0.3, "col": Color(1.0, 0.92, 0.75), "yell": "The Pie Mortar! Fresh! From Tuesday!"},
+	{"name": "HEN-SEEKING MISSILES", "ammo": 80.0, "cd": 0.17, "col": Color(1.0, 0.95, 0.35), "yell": "Hen-Seeking Missiles! Rubber chickens! Real explosives!"},
+	{"name": "KARAOKE LASER", "ammo": 13.0, "cd": 0.0, "col": Color(0.3, 1.0, 0.95), "yell": "The Karaoke Laser! It cuts steel! And it does duets!"},
+	{"name": "VINYL RIPPER", "ammo": 60.0, "cd": 0.19, "col": Color(0.75, 0.4, 1.0), "yell": "The Vinyl Ripper! Hey! Those are my records!"},
+	{"name": "DISCO INFERNO", "ammo": 8.0, "cd": 1.0, "col": Color(0.85, 0.95, 1.0), "yell": "Disco Inferno! We are renting that by the hour!"},
+	{"name": "BLACK FRIDAY HOLE", "ammo": 7.0, "cd": 1.15, "col": Color(0.6, 0.25, 1.0), "yell": "The Black Friday Hole! Everything! Must! Go!"},
+	{"name": "FEEDBACK MIC", "ammo": 55.0, "cd": 0.24, "col": Color(0.4, 0.75, 1.0), "yell": "The Feedback Mic! Is this thing on?"},
+	{"name": "BOWLING BALLISTICS", "ammo": 22.0, "cd": 0.42, "col": Color(0.35, 0.5, 1.0), "yell": "Bowling Ballistics! Those shoes are due back at nine!"},
+	{"name": "T-SHIRT GATLING", "ammo": 300.0, "cd": 0.034, "col": Color(0.6, 1.0, 0.3), "yell": "The T-Shirt Gatling! Nine thousand shirts! One size!"},
 ]
 const COLS: Array[Color] = [Color(0.78, 0.34, 0.12), Color(0.2, 0.44, 0.5)]
 
@@ -111,7 +111,8 @@ func update(dt: float) -> void:
 				fire = true
 				_mouse_aim = false
 			elif _mouse_aim:
-				aim = (m - pos).normalized() if m.distance_to(pos) > 4.0 else aim
+				var mw: Vector2 = G.to_world(m)
+				aim = (mw - pos).normalized() if mw.distance_to(pos) > 4.0 else aim
 				fire = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 			dash = Input.is_physical_key_pressed(KEY_SPACE) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
 			spec = Input.is_physical_key_pressed(KEY_E) or Input.is_physical_key_pressed(KEY_Q) or Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE)
@@ -228,7 +229,7 @@ func _shoot(dt: float) -> void:
 		PIE:
 			var far := 420.0
 			if _mouse_aim and use_kb and not G.main.bot:
-				far = clampf(_mouse_last.distance_to(pos), 120.0, 620.0)
+				far = clampf(G.to_world(_mouse_last).distance_to(pos), 120.0, 620.0)
 			for i in 2:
 				var b = w.shot(self, 2, m, Vector2.ZERO, 6.0, 16.0, 0.5)
 				b.a = m
@@ -287,14 +288,14 @@ func _karaoke(dt: float, m: Vector2, d: Vector2) -> void:
 	var width := 10.0 + 24.0 * hold
 	for seg in 3:  # two bounces, because physics is also a sponsor
 		var walked := 0.0
-		for i in 40:
+		for i in 70:
 			var s: float = -w.sdf(p)
 			if s < 2.0 and walked > 0.0:
 				break
 			s = maxf(s, 3.0)
 			p += d * s
 			walked += s
-			if walked > 1900.0:
+			if walked > 3600.0:
 				break
 		beam.append(p)
 		var nrm: Vector2 = w.normal_at(p)
@@ -368,7 +369,7 @@ func _die() -> void:
 func _enter_stage() -> void:
 	state = 0
 	invuln = 2.6
-	pos = G.world.random_spot(80.0, 200.0)
+	pos = G.world.spot_near(pos, 0.0, 500.0, 80.0)
 	vel = Vector2.ZERO
 	showstoppers = maxi(showstoppers, 1)
 	G.fx.ring(pos, 320, COLS[idx], 0.5, 24)

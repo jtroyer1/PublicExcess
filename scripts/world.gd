@@ -148,6 +148,21 @@ func random_spot(margin := 60.0, from_players := 0.0) -> Vector2:
 	return keep_in(p, margin)
 
 
+## Somewhere on the floor within reach of a contestant, so the show follows them around.
+func spot_near(p: Vector2, lo: float, hi: float, margin := 60.0) -> Vector2:
+	var q := p
+	for i in 24:
+		q = p + Vector2.from_angle(randf() * TAU) * sqrt(randf_range(lo * lo, hi * hi))
+		if sdf(q) < -margin and push_out(q, 26.0) == q:
+			return q
+	return push_out(keep_in(q, margin), 26.0)
+
+
+func near_action(lo: float, hi: float, margin := 60.0) -> Vector2:
+	var up := players.filter(func(q): return q.alive())
+	return spot_near(up.pick_random().pos, lo, hi, margin) if up.size() > 0 else random_spot(margin)
+
+
 func nearest_player(p: Vector2):
 	var best = null
 	var bd := INF
@@ -248,9 +263,9 @@ func build_room(r: Dictionary, tw: String, index: int) -> void:
 	room_t = 0.0
 	_loop_scale = 1.0 + (0.35 if players.size() > 1 else 0.0) + (0.25 if index >= Rooms.LIST.size() else 0.0)
 	G.fx.clear_stage()
-	for i in 8:
-		gates.append({"pos": edge_point(i * TAU / 8.0 + 0.2), "open": 0.0})
-	for i in int(r.tvs):
+	for i in 14:  # evenly round the edge, not evenly round the clock
+		gates.append({"pos": edge_point(Vector2(cos(i * TAU / 14.0 + 0.2) * half.x, sin(i * TAU / 14.0 + 0.2) * half.y).angle()), "open": 0.0})
+	for i in int(r.tvs * 2.5):
 		var p := random_spot(110.0, 170.0)
 		if p.distance_to(G.CENTER) > 130.0:
 			tvs.append({"pos": p, "hp": 6.0, "flash": 0.0, "sd": randf(), "ch": randi() % 5})
@@ -272,7 +287,7 @@ func begin() -> void:
 	_pi = 2.0
 	if room.has("boss"):
 		left = 9999
-		_sp = 6.0
+		_sp = 3.5
 		boss = Boss.create(room.boss, _loop_scale)
 	else:
 		left = int(room.total * _loop_scale * (1.8 if twist == "double" else (1.4 if twist == "tiny" else (0.7 if twist == "bighead" else 1.0))))
@@ -342,16 +357,16 @@ func _spawner(dt: float) -> void:
 	var cap: int = int(room.cap * _loop_scale * (1.5 if twist == "double" else 1.0))
 	if left > 0 and _sp <= 0.0 and enemies.size() + pending < cap:
 		var full := clampf((enemies.size() + pending) / float(cap) * 1.6, 0.0, 1.0)
-		_sp = room.get("pace", 4.2) * randf_range(0.7, 1.25) * (lerpf(0.28, 1.0, full) if not room.has("boss") else 1.0)
+		_sp = room.get("pace", 2.3) * randf_range(0.7, 1.25) * (lerpf(0.28, 1.0, full) if not room.has("boss") else 1.0)
 		# an empty stage is dead air: send in several crowds at once
-		for burst in (1 + int(round(2.4 * (1.0 - full))) if not room.has("boss") else 1):
+		for burst in (1 + int(round(3.4 * (1.0 - full))) if not room.has("boss") else 2):
 			if left > 0 and enemies.size() + pending < cap:
 				_send_in(cap)
 	# the audience is generous, in its way
 	_wp -= dt * (3.2 if twist == "happy" else 1.0)
 	if _wp <= 0.0:
 		_wp = randf_range(8.0, 11.5)
-		if _count_picks(2) < (6 if twist == "happy" else 3):
+		if _count_picks(2) < (8 if twist == "happy" else 5):
 			toss_pick(2, randi_range(1, 10))
 	_pw -= dt
 	if _pw <= 0.0:
@@ -366,7 +381,7 @@ func _spawner(dt: float) -> void:
 		if _pi <= 0.0:
 			_pi = randf_range(0.9, 1.7)
 			var tgt = nearest_player(G.CENTER)
-			piano(tgt.pos + tgt.vel * 0.5 if tgt and randf() < 0.4 else random_spot(50.0), false)
+			piano(tgt.pos + tgt.vel * 0.5 if tgt and randf() < 0.4 else near_action(0.0, 700.0, 50.0), false)
 
 
 func _send_in(cap: int) -> void:
@@ -415,7 +430,13 @@ func spawn_group(kind: int, n: int, style := -1) -> void:
 			style = 0 if x < 0.62 else (1 if x < 0.85 else 2)
 	pending += n
 	if style == 0:
+		# mostly the doors near somebody; the rest come in behind them
 		var g: Dictionary = gates.pick_random()
+		var pl = players.pick_random() if players.size() > 0 else null
+		if pl and randf() < 0.75:
+			var by := gates.duplicate()
+			by.sort_custom(func(x, y): return x.pos.distance_squared_to(pl.pos) < y.pos.distance_squared_to(pl.pos))
+			g = by[randi() % 6]
 		var nrm := normal_at(g.pos)
 		for i in n:
 			later(i * 0.1, func():
@@ -423,7 +444,7 @@ func spawn_group(kind: int, n: int, style := -1) -> void:
 				g.open = 1.2
 				spawn(kind, g.pos + nrm * 46.0 + nrm.orthogonal() * randf_range(-34, 34), 0))
 	else:
-		var c := random_spot(110.0, 260.0)
+		var c := near_action(330.0, 980.0, 110.0)
 		for i in n:
 			later(i * 0.07, func():
 				pending -= 1
@@ -678,7 +699,7 @@ func drop(kind: int, id: int, p: Vector2, scatter := 60.0) -> void:
 
 
 func toss_pick(kind: int, id: int) -> void:
-	var to := random_spot(70.0, 120.0)
+	var to := near_action(160.0, 900.0, 70.0)
 	drop(kind, id, to, 5.0)
 	var k: Pick = picks[-1]
 	k.from = edge_point((to - G.CENTER).angle()) + (to - G.CENTER).normalized() * 90.0
@@ -702,10 +723,10 @@ func showstopper(p) -> void:
 	match _ss:
 		0:  # concerto in splat minor
 			var targets := enemies.duplicate()
-			targets.shuffle()
+			targets.sort_custom(func(x, y): return x.pos.distance_squared_to(p.pos) < y.pos.distance_squared_to(p.pos))
 			for i in 18:
 				later(i * 0.09, func():
-					var tp := random_spot(30.0)
+					var tp := near_action(0.0, 700.0, 30.0)
 					for e in targets:
 						if not e.dead:
 							tp = e.pos
@@ -713,9 +734,9 @@ func showstopper(p) -> void:
 							break
 					piano(tp, true))
 		1:  # floor-polisher stampede
-			for i in 5:
-				later(i * 0.16, func():
-					var h := _haz("zam", Vector2(G.CENTER.x - 1150.0, G.CENTER.y - half.y + 60.0 + ((i * 2) % 5) * half.y * 2.0 / 5.0), 80.0, 2.6)
+			for i in 7:
+				later(i * 0.13, func():
+					var h := _haz("zam", Vector2(p.pos.x - 1350.0, p.pos.y + (((i * 3) % 7) - 3) * 165.0), 80.0, 3.0)
 					h.vel = Vector2(980, 0)
 					h.friendly = true
 					h.who = p)
@@ -1044,7 +1065,7 @@ func _hazards(dt: float) -> void:
 				h.pos = h.who.pos + h.off
 				if h.t > h.delay:
 					h.ang += h.spin * dt
-					var end: Vector2 = h.pos + Vector2.from_angle(h.ang) * 2200.0
+					var end: Vector2 = h.pos + Vector2.from_angle(h.ang) * 3600.0
 					for p in players:
 						if p.alive() and G.seg_dist(p.pos, h.pos, end) < h.w * 0.5 + p.r * 0.5:
 							p.hurt("a laser")
@@ -1091,7 +1112,7 @@ func _picks(dt: float) -> void:
 		if p == null:
 			continue
 		var d: float = p.pos.distance_to(k.pos)
-		var mag := 1400.0 if clearing and k.kind != 2 else (130.0 if k.kind == 0 else 80.0)
+		var mag := 4000.0 if clearing and k.kind != 2 else (130.0 if k.kind == 0 else 80.0)
 		if d < mag:
 			k.vel = k.vel.lerp((p.pos - k.pos).normalized() * (1300.0 if clearing else 700.0), G.damp(9.0, dt))
 			k.pos += k.vel * dt

@@ -2,7 +2,9 @@ extends Node
 ## Shared references, palette, settings and little helpers.
 
 const SIZE := Vector2(1920, 1080)
-const CENTER := Vector2(960, 588)
+const MID := Vector2(960, 540)            # middle of the screen
+const WORLD := Vector2(3840, 2160)        # the whole warehouse, in simulation pixels
+const CENTER := Vector2(1920, 1120)       # middle of the arena
 # charity-shop colours: everything has been left in a window
 const PINK := Color(0.72, 0.22, 0.24)
 const CYAN := Color(0.36, 0.58, 0.60)
@@ -22,12 +24,15 @@ var show
 var stage
 var hud
 
+var cam := CENTER   # simulation point in the middle of the screen
+var zoom := 1.0
+
 var font: Font
 var font_ui: Font
 var font_hand: Font
 var font_cc: Font
 var settings := {
-	"music": 0.6, "sfx": 0.8, "voice": true, "shake": 1.0,
+	"music": 0.6, "sfx": 0.8, "host": 1.0, "shake": 1.0,
 	"flash": true, "crt": true, "fullscreen": false,
 }
 var hi := 0
@@ -60,7 +65,6 @@ func _ready() -> void:
 
 func load_cfg() -> void:
 	if args.has("bot"):
-		settings.voice = false
 		return
 	var c := ConfigFile.new()
 	if c.load("user://overkill.cfg") == OK:
@@ -126,6 +130,14 @@ func hot(c: Color, m := 1.8) -> Color:
 	var o := c.lightened(clampf((m - 1.0) * 0.22, 0.0, 0.3))
 	o.a = c.a
 	return o
+
+
+func to_screen(p: Vector2) -> Vector2:
+	return (p - cam) * zoom + MID
+
+
+func to_world(s: Vector2) -> Vector2:
+	return (s - MID) / zoom + cam
 
 
 func damp(rate: float, dt: float) -> float:
