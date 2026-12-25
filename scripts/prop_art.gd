@@ -132,9 +132,35 @@ static func shot(p, s, t: float) -> void:
 			p.circ(Vector2.ZERO, 27 * g, Color(0.005, 0.005, 0.005))
 			tape(p, s.pos + Vector2(0, 48), "50% off", 17, 0.1 * sin(t * 9.0), Color(0.75, 0.2, 0.14), G.PAPER)
 		8:
-			p.at(s.pos - s.vel.normalized() * s.r * 0.8, s.vel.angle())
-			for i in 3:
-				p.ring(Vector2.ZERO, s.r - i * 11, 5 - i, Color(0.92, 0.9, 0.84, (1.0 - s.t / s.life) * (0.5 - i * 0.13)), -0.75, 0.75)
+			_howl(p, s, t)
+
+
+const HOWL: Array[Color] = [Color(0.45, 1.0, 0.95), Color(0.35, 0.62, 1.0), Color(0.66, 0.4, 1.0), Color(1.0, 0.36, 0.82)]
+
+## Feedback has a face, and it is not happy to be here. Coloured echoes trail behind it.
+static func _howl(p, s, t: float) -> void:
+	var u: float = s.t / s.life
+	var a: float = minf(1.0, s.t * 14.0) * (1.0 - u * u)
+	var d: Vector2 = s.vel.normalized()
+	for i in range(3, -1, -1):  # the oldest echo first
+		var r: float = maxf(12.0, s.r * (1.0 - i * 0.11))
+		p.at(s.pos - d * (s.r * 0.8 + i * (10.0 + 16.0 * u)), d.angle() + 0.05 * sin(t * 23.0 + i * 1.9))
+		var c: Color = HOWL[i]
+		var wisp := PackedVector2Array()
+		for k in 13:
+			var q := -0.95 + 1.9 * k / 12.0
+			wisp.append(Vector2.from_angle(q) * (r + 3.0 * sin(q * 9.0 + t * 30.0 + i)))
+		for k in 13:  # ragged behind, like a sheet
+			var q := 0.95 - 1.9 * k / 12.0
+			wisp.append(Vector2.from_angle(q) * r * (0.58 + 0.09 * sin(k * 2.6 + t * 17.0 + i)))
+		p.poly(wisp, Color(c, a * (0.5 - i * 0.07)))
+		p.ring(Vector2.ZERO, r + 3.0, 15.0 - i * 2.0, Color(c, a * (0.55 - i * 0.08)), -0.95, 0.95)
+		p.ring(Vector2.ZERO, r, 6.0 - i, Color(c.lightened(0.55), a * (1.0 - i * 0.16)), -0.9, 0.9)
+	p.at(s.pos - d * s.r * 0.8 + d * s.r * 0.8, d.angle())
+	var f: float = s.r / 60.0
+	for e in [-1.0, 1.0]:
+		p.ell(Vector2(5.0 * f, 13.0 * e * f), 6.0 * f, 4.2 * f, Color(0.05, 0.02, 0.12, a * 0.8))
+	p.ell(Vector2(-9.0 * f, 0), 5.0 * f, (6.0 + 2.0 * sin(t * 40.0)) * f, Color(0.05, 0.02, 0.12, a * 0.8))
 
 
 ## An industrial cutting laser with a microphone taped to it.

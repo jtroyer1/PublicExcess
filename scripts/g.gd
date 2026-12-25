@@ -33,7 +33,7 @@ var font_hand: Font
 var font_cc: Font
 var settings := {
 	"music": 0.6, "sfx": 0.8, "host": 1.0, "shake": 1.0,
-	"flash": true, "crt": true, "fullscreen": false,
+	"flash": true, "crt": true, "fullscreen": false, "arrows": true,
 }
 var hi := 0
 var args := {}

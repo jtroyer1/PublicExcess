@@ -52,6 +52,8 @@ var _tv_landed := false
 var _tv_crowd := false
 var _tv_cut := 0.0    # static, when the picture changes
 var _tv_x := 1692.0
+var _tv_duck := false   # wound up out of the way of a contestant
+var tv_time := [0.0, 0.0]   # tests: seconds on show, seconds over a contestant
 
 
 func update(dt: float) -> void:
@@ -92,8 +94,41 @@ func popdown(dur: float) -> void:
 			for pl in G.world.players:
 				x += G.to_screen(pl.pos).x / G.world.players.size()
 			_tv_x = 1692.0 if x < 960.0 else 228.0
+		_tv_duck = false
+		_tv_dodge()
 		Sfx.play("toss", -5, 0.5)
 	_tv_hold = dur + 0.5
+
+
+## Is somebody playing where the television hangs, or about to be?
+func _tv_over(x: float, margin: float) -> bool:
+	var S = G.main.S
+	if not G.main.state in [S.INTRO, S.PLAY, S.CLEAR, S.EXIT]:
+		return false
+	var low := 545.0 if G.show.heckle.is_empty() else 640.0
+	var r := Rect2(x - 220.0, 0, 440.0, low).grow(margin)
+	for pl in G.world.players:
+		if pl.alive():
+			var q: Vector2 = G.to_screen(pl.pos)
+			if r.has_point(q) or r.has_point(q + pl.vel * G.zoom * 0.3) or r.has_point(q + pl.vel * G.zoom * 0.15):
+				return true
+	return false
+
+
+## Never in front of a contestant. Up it goes, and down again on the other side, or where it was once they have left.
+func _tv_dodge() -> void:
+	if _tv_y > TV_TOP:
+		if not _tv_duck and _tv_over(_tv_x, 50.0):
+			_tv_duck = true
+		return
+	_tv_duck = _tv_over(_tv_x, 110.0)
+	if _tv_duck and not G.world.clearing and not G.world.room.has("boss") and not _tv_over(1920.0 - _tv_x, 110.0):
+		_tv_x = 1920.0 - _tv_x
+		_tv_duck = false
+	if not _tv_duck:
+		_tv_t = 0.35
+		_tv_v = 0.0
+		_tv_landed = false
 
 
 ## It falls, the chains go taut, it bounces and swings. Then somebody turns the handle the other way.
@@ -102,11 +137,17 @@ func _tv_move(dt: float) -> void:
 	if _tv_hold <= 0.0 and _tv_y <= TV_TOP:
 		return
 	_tv_t += dt
+	_tv_dodge()
+	if G.args.has("bot") and _tv_y > TV_TOP:
+		tv_time[0] += dt
+		for pl in G.world.players:
+			if pl.alive() and Rect2(_tv_x - 215.0, _tv_y - 175.0, 430.0, 350.0).has_point(G.to_screen(pl.pos)):
+				tv_time[1] += dt
 	var left := minf(dt, 0.1)
 	while left > 0.0:  # small steps, so a slow frame cannot throw it through the floor
 		var h := minf(left, 0.008)
 		left -= h
-		if _tv_hold > 0.0:
+		if _tv_hold > 0.0 and not _tv_duck:
 			_tv_v += 4200.0 * h
 			_tv_y += _tv_v * h
 			if _tv_y > TV_LOW:
@@ -202,6 +243,7 @@ func _draw() -> void:
 			else:
 				_bars()
 				_challenge()
+				_arrows()
 				_pointers()
 				_boss_bar()
 				if st == S.INTRO: _intro()
@@ -470,7 +512,7 @@ func _heckle() -> void:
 	var pop := 1.0 - pow(1.0 - clampf(h.t * 7.0, 0, 1), 3.0)
 	var al := clampf((h.dur - h.t) * 5.0, 0, 1)
 	var w: float = G.font_hand.get_string_size(h.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x + 44.0
-	var c := Vector2(clampf(_tv_x, w * 0.5 + 24.0, 1896.0 - w * 0.5), _tv_y + 236.0)
+	var c := Vector2(clampf(_tv_x, w * 0.5 + 24.0, 1896.0 - w * 0.5), maxf(_tv_y + 236.0, 200.0))
 	var d := Vector2(-0.1, -1.0).normalized()
 	draw_set_transform(c, 0.0, Vector2.ONE * pop)
 	var tail := PackedVector2Array([d.orthogonal() * 13.0, d * 62.0, -d.orthogonal() * 13.0])
@@ -481,6 +523,24 @@ func _heckle() -> void:
 	_pen.end()
 	draw_set_transform(c, 0.0, Vector2.ONE * pop)
 	_hand(Vector2(0, -2), h.text, 30, Color(PEN, al), 1)
+	draw_set_transform(Vector2.ZERO)
+
+
+## You are here. (Settings: player arrows)
+func _arrows() -> void:
+	var S = G.main.S
+	if not G.settings.arrows or not G.main.state in [S.INTRO, S.PLAY, S.CLEAR, S.EXIT]:
+		return
+	for pl in G.world.players:
+		if not pl.alive():
+			continue
+		var c: Color = [Color(1.0, 0.86, 0.12), Color(0.2, 0.95, 1.0)][pl.idx]
+		var q: Vector2 = G.to_screen(pl.pos + Vector2(0, -74)) + Vector2(0, -8.0 - 7.0 * absf(sin(t * 4.5)))
+		draw_set_transform(q)
+		draw_colored_polygon(PackedVector2Array([Vector2(-25, -29), Vector2(25, -29), Vector2(0, 8)]), Color(0.03, 0.02, 0.03, 0.9))
+		draw_colored_polygon(PackedVector2Array([Vector2(-17, -24), Vector2(17, -24), Vector2(0, 0)]), c)
+		if G.world.players.size() > 1:
+			G.text(self, Vector2(0, -44), str(pl.idx + 1), 26, c, 1, 6, Color(0.03, 0.02, 0.03), G.font)
 	draw_set_transform(Vector2.ZERO)
 
 
@@ -1053,10 +1113,10 @@ func _row(y: float, on: bool, left_s: String, right_s: String) -> void:
 
 
 func _settings() -> void:
-	var y := _panel("SETTINGS", 640)
+	var y := _panel("SETTINGS", 702)
 	var s: Dictionary = G.settings
 	var rows := [["MUSIC", "< %d%% >" % int(s.music * 100)], ["SOUND EFFECTS", "< %d%% >" % int(s.sfx * 100)], ["THE HOST", "< %d%% >" % int(s.host * 100)],
-		["SCREEN SHAKE", "< %d%% >" % int(s.shake * 100)], ["BRIGHT FLASHES", "ON" if s.flash else "OFF"], ["FILM GRAIN", "ON" if s.crt else "OFF"], ["FULLSCREEN", "ON" if s.fullscreen else "OFF"], ["BACK", ""]]
+		["SCREEN SHAKE", "< %d%% >" % int(s.shake * 100)], ["BRIGHT FLASHES", "ON" if s.flash else "OFF"], ["FILM GRAIN", "ON" if s.crt else "OFF"], ["FULLSCREEN", "ON" if s.fullscreen else "OFF"], ["PLAYER ARROWS", "ON" if s.arrows else "OFF"], ["BACK", ""]]
 	for i in rows.size():
 		_row(y + 48 + i * 62, G.main.panel_i == i, rows[i][0], rows[i][1])
 

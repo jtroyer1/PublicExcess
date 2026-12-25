@@ -38,6 +38,11 @@ func think(p) -> Array:
 		var open: Array = w.exits.filter(func(e): return e.unlocked)
 		var to: Vector2 = (open[G.main.round_i % open.size()].pos - p.pos).normalized()
 		return [to.rotated(0.9 * sin(t * 2.0)), to, false, false, false]
+	if G.args.has("corners"):  # tests: run from one top corner of the screen to the other
+		var to := Vector2(300.0 if fmod(t, 10.0) < 5.0 else 1620.0, 330.0)
+		return [((to - G.to_screen(p.pos)) / 60.0).limit_length(1.0), Vector2.UP, true, false, false]
+	if G.args.has("challenge") and G.show.challenge.is_empty() and G.main.state == G.main.S.PLAY:
+		G.show._ch_start(G.args.challenge)
 	var best = null
 	var bd := INF
 	var flee := Vector2.ZERO
@@ -142,5 +147,6 @@ func _process(dt: float) -> void:
 			var w: AudioStreamWAV = _rec[b].get_recording()
 			w.save_to_wav("%s/mix_%s.wav" % [G.args.shots, b])
 		print("HOST interrupted=%d" % G.show.cuts)
+		print("TV on show %.1fs, over a contestant %.1fs" % G.hud.tv_time)
 		print("BOT DONE clout=%d kills=%d round=%d" % [G.show.clout, G.show.kills, m.round_i + 1])
 		get_tree().quit()

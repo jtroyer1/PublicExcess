@@ -1146,6 +1146,13 @@ var _mpen
 func draw_marks(c: Node2D) -> void:
 	if _mpen == null:
 		_mpen = Pen.new(c)
+	if G.show.challenge.get("id", "") == "spot":
+		var inside: bool = players.any(func(q): return q.alive() and G.show.in_spot(q.pos))
+		_mpen.at(G.show.challenge.pos, 0.0, Vector2(1.0, G.stage.SQ))
+		_mpen.circ(Vector2.ZERO, G.show.SPOT_R, Color(1.0, 0.9, 0.55, 0.16 if inside else 0.09))
+		for i in 28:
+			var a := i * TAU / 28.0 + t * 0.15
+			_mpen.ring(Vector2.ZERO, G.show.SPOT_R, 9.0, Color(1.0, 0.88, 0.35, 0.95) if inside else Color(1.0, 0.97, 0.88, 0.7), a, a + 0.13)
 	for p in players:
 		if p.alive():
 			Props.chalk(_mpen, p, t)

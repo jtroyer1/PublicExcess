@@ -19,6 +19,8 @@ Double-click `play.bat`, or open the folder in Godot 4.8 and press F5.
 | Pause | Esc or P | Start |
 | Fullscreen | F11 | |
 
+The arrow over your head can be switched off in Settings (player arrows).
+
 Two contestants: player 1 on keyboard and mouse, player 2 on a gamepad, or two gamepads.
 
 ## The show

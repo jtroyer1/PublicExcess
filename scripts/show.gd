@@ -67,6 +67,8 @@ const HECKLE := ["Woo.", "Yay.", "Hooray, I guess.", "Is it lunch yet?", "I was 
 # which cue card goes up after he has said something of each kind
 const CARD := {"title": "applause", "start": "applause", "kill": "laugh", "death": "gasp", "strike": "gasp", "clear": "applause", "low": "boo", "chlose": "boo", "chwin": "applause", "over": "boo", "win": "applause", "prize": "gasp"}
 
+const SPOT_R := 340.0       # the spotlight challenge; the lamp in studio.gd is sized from it
+
 var clock := 0.0            # 0..12; at twelve, all hell
 var overkill := 0.0
 var clout := 0
@@ -497,6 +499,12 @@ func pinata_popped() -> void:
 
 # ---------------------------------------------------------------- bonus challenges
 
+## A round light on a tilted floor is an oval.
+func in_spot(at: Vector2) -> bool:
+	var d: Vector2 = at - challenge.pos
+	return Vector2(d.x, d.y / G.stage.SQ).length() < SPOT_R
+
+
 func _challenges(dt: float) -> void:
 	var w = G.world
 	if challenge.is_empty():
@@ -507,9 +515,9 @@ func _challenges(dt: float) -> void:
 	challenge.t -= dt
 	if challenge.id == "spot":
 		var a: float = challenge.t * 0.7 + challenge.sd
-		challenge.pos = w.keep_in(challenge.base + Vector2(cos(a) * 420.0, sin(a * 1.7) * 190.0), 110.0)
+		challenge.pos = w.keep_in(challenge.base + Vector2(cos(a) * 420.0, sin(a * 1.7) * 190.0), 220.0)
 		for p in w.players:
-			if p.alive() and p.pos.distance_to(challenge.pos) < 120.0:
+			if p.alive() and in_spot(p.pos):
 				challenge.n += dt
 				break
 	if challenge.n >= challenge.goal and challenge.id != "nohit":

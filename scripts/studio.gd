@@ -151,9 +151,9 @@ func _ready() -> void:
 		_warm.append(s)
 	_beacon = _spot(Color(1.0, 0.08, 0.04), 24.0, 38.0)
 	_beacon.position = Vector3(0, 7.5, 0)
-	_follow = _spot(Color(1.0, 0.93, 0.78), 22.0, 9.5)
+	_follow = _spot(Color(1.0, 0.93, 0.78), 75.0, rad_to_deg(atan(G.show.SPOT_R * 1.06 / 1100.0)))
 	for i in 2:
-		_torch.append(_spot(Color(1.0, 0.95, 0.82), 14.0, 27.0))
+		_torch.append(_spot(Color(1.0, 0.95, 0.82), 14.0, 36.0))
 	for i in 7:
 		var o := OmniLight3D.new()
 		o.visible = false
@@ -632,6 +632,7 @@ func update(dt: float) -> void:
 	if spot:
 		_follow.position = p3(show.challenge.pos, 11.0)
 		_follow.rotation = Vector3(-PI * 0.5, 0, 0)
+	_follow.spot_angle_attenuation = 0.25  # a hard edge: in or out
 	for i in 2:
 		var on: bool = dark > 0.05 and i < w.players.size() and w.players[i].alive()
 		_torch[i].visible = on

@@ -150,8 +150,8 @@ func _input(e: InputEvent) -> void:
 
 func _hover(m: Vector2) -> void:
 	if panel == "settings":
-		var i := int((m.y - (540 - 320 + 92 + 48 - 31)) / 62.0)
-		if i >= 0 and i < 8 and absf(m.x - 960) < 480:
+		var i := int((m.y - (540 - 351 + 92 + 48 - 31)) / 62.0)
+		if i >= 0 and i < 9 and absf(m.x - 960) < 480:
 			panel_i = i
 	elif paused and panel == "":
 		var i := int((m.y - (540 - 195 + 92 + 56 - 32)) / 64.0)
@@ -636,7 +636,7 @@ func _title(raw: float) -> void:
 
 
 func _menus() -> void:
-	var rows := 8 if panel == "settings" else (4 if panel == "" else 1)
+	var rows := 9 if panel == "settings" else (4 if panel == "" else 1)
 	if _hit("up") or _hit("down"):
 		panel_i = posmod(panel_i + (1 if _hit("down") else -1), rows)
 		Sfx.play("uimove", -6)
@@ -663,7 +663,8 @@ func _menus() -> void:
 				6:
 					s.fullscreen = not s.fullscreen
 					_apply_fullscreen()
-				7: out = out or go
+				7: s.arrows = not s.arrows
+				8: out = out or go
 			Sfx.apply_volume()
 			Sfx.play("uimove", -4)
 		if out:
