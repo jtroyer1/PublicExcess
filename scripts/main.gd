@@ -310,7 +310,10 @@ func _room_cleared() -> void:
 	G.show.clout += room_bonus
 	room_note = ["Cleared in %d seconds" % int(w.room_t), "The janitor has asked for a transfer", "Several extras are now ex-extras", "Broadcast standards has fainted"].pick_random()
 	G.show.challenge = {}
-	G.show.say("clear", 2)
+	if round_i == 0:  # his catchphrase
+		G.show.raw_say(G.show.LINES.clear[0], 3)
+	else:
+		G.show.say("clear", 2)
 	G.show.excitement = 1.0
 	Sfx.play("fanfare")
 	Sfx.play("cheer", -2)

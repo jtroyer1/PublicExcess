@@ -32,7 +32,7 @@ def name(t):
 
 
 def spoken(t):  # what the performer reads, where that differs from the caption
-    for a, b in (("Goooood", "Goood"), ("Steeee-rike", "Steee-rike"), ("Meeee!", "Meee!"), ("piñata", "pinyata"), ("O'Clock", "O'clock")):
+    for a, b in (("Goooood", "Goood"), ("Steeee-rike", "Steee-rike"), ("Meeee!", "Meee!"), ("Iiiii quit", "Iii quit"), ("piñata", "pinyata"), ("O'Clock", "O'clock")):
         t = t.replace(a, b)
     return t
 

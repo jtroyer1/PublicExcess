@@ -1,6 +1,7 @@
 // Everybody and everything on set. One mesh per actor; limbs are posed here, not on the CPU.
 // COLOR.rgb = albedo, COLOR.a = how much the instance tint applies, UV = (roughness, metallic)
 // UV2.x = body part, UV2.y = side (-1 left, 1 right)
+uniform float clean = 0.0; // 1 = been through hair and make-up
 varying vec3 op;
 varying vec3 on;
 varying float v_seed;
@@ -47,12 +48,14 @@ void dirt(vec4 vc, vec2 uv, vec3 tint, float sd, float gore, float flash, vec3 v
 		inout vec3 alb, inout float rough, inout float metal, inout vec3 nrm, inout float spec) {
 	vec3 c = pow(vc.rgb, vec3(2.2));
 	c = mix(c, c * tint, vc.a) * 1.18;
+	vec3 fresh = c;
 	vec3 q = op + sd * 17.0;
 	float a = n3(q * 5.0); float b = n3(q * 19.0); float f = n3(q * 70.0);
 	c *= 0.62 + 0.55 * a;                      // sun-faded, badly washed
 	c *= 0.86 + 0.28 * f;                      // weave
 	c = mix(c, vec3(0.05, 0.036, 0.022), smoothstep(0.52, 0.85, a * 0.6 + b * 0.5) * 0.65);
 	c = mix(c, vec3(0.06, 0.05, 0.04), smoothstep(0.35, 0.0, op.y) * 0.45);
+	c = mix(c, fresh * 0.92, clean);
 	float bl = smoothstep(1.02 - gore * 0.75, 1.08 - gore * 0.75, a * 0.55 + b * 0.6);
 	c = mix(c, vec3(0.085, 0.004, 0.003), bl * 0.92);
 	c *= 1.0 + min(flash, 0.0);                // the dead are lit less flatteringly
@@ -61,7 +64,7 @@ void dirt(vec4 vc, vec2 uv, vec3 tint, float sd, float gore, float flash, vec3 v
 	metal = uv.y * (1.0 - bl);
 	spec = 0.4;
 	// creases, from screen-space slope of the noise
-	float hgt = (b * 0.7 + f * 0.3) * 0.022;
+	float hgt = (b * 0.7 + f * 0.3) * 0.022 * (1.0 - clean);
 	vec3 sx = dFdx(vp); vec3 sy = dFdy(vp);
 	vec3 r1 = cross(sy, nrm); vec3 r2 = cross(nrm, sx);
 	float det = dot(sx, r1);

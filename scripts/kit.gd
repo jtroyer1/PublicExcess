@@ -2,6 +2,7 @@ extends RefCounted
 ## Prop department. Builds every actor, costume and prop from primitives, merged into one mesh each.
 
 const SKINS := [Color(0.80, 0.60, 0.48), Color(0.62, 0.43, 0.31), Color(0.42, 0.28, 0.20), Color(0.86, 0.68, 0.58), Color(0.30, 0.20, 0.15)]
+const TAN := Color(0.80, 0.52, 0.34)
 const TAPE := Color(0.52, 0.53, 0.54)
 const CARD := Color(0.60, 0.45, 0.29)
 const FOAM := Color(0.86, 0.80, 0.62)
@@ -254,6 +255,11 @@ func human(o := {}) -> void:
 	mat(0.95)
 	if not o.get("bald", false):
 		loft([[Vector3(0, 1.6, -0.055), 0.05, 0.03], [Vector3(0, 1.63, -0.045), 0.078, 0.06], [Vector3(0, 1.69, -0.028), 0.089, 0.088], [Vector3(0, 1.745, -0.012), 0.086, 0.099], [Vector3(0, 1.795, -0.012), 0.06, 0.074], [Vector3(0, 1.815, -0.014), 0.004, 0.004]], hair, 20)
+
+
+## Slightly too large for his body. The camera adds the rest.
+static func dazz_head() -> Transform3D:
+	return Transform3D(Basis.from_scale(Vector3.ONE * 1.24), Vector3(0, 1.5, 0)) * Transform3D(Basis.IDENTITY, Vector3(0, -1.522, 0))
 
 
 func build(n: String) -> void:
@@ -749,16 +755,40 @@ func _more(n: String, v: int, skin: Color) -> void:
 			if v == 1:
 				cyl(Vector3(0.12, 0.58, 0.55), Vector3(0.3, 0.55, 0.85), 0.045, 0.05, Color(0.2, 0.11, 0.05))
 		"duct": mat(0.4, 0.7); tint = 1.0; ball(Vector3.ZERO, Vector3(0.2, 0.11, 0.2), Color(0.7, 0.7, 0.7))
-		"dazz":
-			human({"skin": SKINS[3], "top": Color(0.70, 0.25, 0.44), "fore": SKINS[3], "leg": Color(0.72, 0.69, 0.62), "bulk": 1.15, "belly": 0.1, "no_head": true, "hand": Color(0.8, 0.78, 0.72)})
-			on(0); mat(0.4, 0.35); cyl(Vector3(0, 0.72, -0.02), Vector3(0, 1.1, -0.02), 0.26, 0.21, Color(0.66, 0.23, 0.41)); mat(0.9); box(Vector3(0, 1.3, 0.16), Vector3(0.15, 0.3, 0.06), Color(0.78, 0.76, 0.7), Vector3(-0.12, 0, 0)); box(Vector3(0, 1.28, 0.197), Vector3(0.036, 0.32, 0.02), Color(0.14, 0.5, 0.52), Vector3(-0.12, 0, 0))
-			for s in [-1.0, 1.0]:  # shoulder pads, and a lapel you could land on
-				ball(Vector3(0.235 * s, 1.445, -0.005), Vector3(0.115, 0.055, 0.105), Color(0.70, 0.25, 0.44)); box(Vector3(0.095 * s, 1.31, 0.175), Vector3(0.055, 0.27, 0.025), Color(0.56, 0.18, 0.35), Vector3(-0.12, 0, 0.2 * s))
-			on(5); mat(0.55, 0.3); cyl(Vector3(0, 1.73, -0.2), Vector3(0, 1.73, 0.14), 0.17, 0.2, Color(0.12, 0.12, 0.125)); cyl(Vector3(0, 1.73, 0.12), Vector3(0, 1.73, 0.17), 0.215, 0.215, Color(0.2, 0.2, 0.21))
-			for i in 4:  # barn doors
-				xf = Transform3D(Basis(Vector3(0, 0, 1), i * PI * 0.5), Vector3(0, 1.73, 0.17)); box(Vector3(0, 0.27, 0.08), Vector3(0.34, 0.2, 0.012), BLACK, Vector3(0.8, 0, 0)); xf = Transform3D.IDENTITY
-			mat(1.0); ball(Vector3(0, 1.97, -0.04), Vector3(0.2, 0.09, 0.2), Color(0.32, 0.15, 0.06)); ball(Vector3(0.05, 2.04, 0.06), Vector3(0.19, 0.11, 0.13), Color(0.36, 0.17, 0.07)); ball(Vector3(0, 1.68, -0.24), Vector3(0.17, 0.3, 0.07), Color(0.32, 0.15, 0.06));
-		"lens": mat(0.1); cyl(Vector3(0, 0, 0), Vector3(0, 0, 0.012), 0.19, 0.19, Color.WHITE)
+		"dazz":  # a man who has been on television since he was nineteen, and tans accordingly
+			var pink := Color(0.70, 0.25, 0.44)
+			human({"skin": TAN, "top": pink, "fore": pink, "leg": Color(0.72, 0.69, 0.62), "bulk": 1.12, "belly": 0.025, "no_head": true, "hand": TAN, "shoe": Color(0.85, 0.83, 0.78)})
+			on(0); mat(0.5, 0.1); cyl(Vector3(0, 0.76, -0.01), Vector3(0, 1.1, -0.01), 0.225, 0.2, pink)
+			mat(0.8); loft([[Vector3(0, 1.1, 0.075), 0.03, 0.05], [Vector3(0, 1.3, 0.09), 0.062, 0.055], [Vector3(0, 1.44, 0.05), 0.072, 0.05], [Vector3(0, 1.5, 0.02), 0.06, 0.05]], Color(0.86, 0.85, 0.80), 16)
+			mat(0.4); limb(Vector3(0, 1.455, 0.103), Vector3(0, 1.435, 0.11), 0.017, 0.013, Color(0.12, 0.44, 0.47)); limb(Vector3(0, 1.43, 0.108), Vector3(0, 1.14, 0.142), 0.011, 0.019, Color(0.14, 0.5, 0.52))
+			for s in [-1.0, 1.0]:
+				mat(0.5, 0.1); ball(Vector3(0.2 * s, 1.418, -0.005), Vector3(0.105, 0.052, 0.082), pink)  # shoulder pads
+				mat(0.28, 0.15); box(Vector3(0.078 * s, 1.31, 0.128), Vector3(0.046, 0.29, 0.012), pink.darkened(0.25), Vector3(-0.1, 0.3 * s, 0.2 * s))  # satin lapels
+				mat(0.8); box(Vector3(0.04 * s, 1.478, 0.082), Vector3(0.055, 0.03, 0.016), Color(0.88, 0.87, 0.82), Vector3(-0.3, 0.3 * s, -0.5 * s))
+			box(Vector3(0.12, 1.34, 0.135), Vector3(0.05, 0.03, 0.02), Color(0.14, 0.5, 0.52), Vector3(0, 0.3, 0.1))  # pocket square
+			on(4, 1.0); mat(0.25, 0.8); cyl(Vector3(0.28, 0.885, 0.012), Vector3(0.28, 0.915, 0.012), 0.043, 0.043, Color(0.78, 0.6, 0.2))
+			on(5)
+			xf = dazz_head()
+			mat(0.5)
+			loft([[Vector3(0, 1.525, 0.05), 0.02, 0.016], [Vector3(0, 1.54, 0.044), 0.05, 0.046], [Vector3(0, 1.58, 0.024), 0.071, 0.077], [Vector3(0, 1.64, 0.01), 0.08, 0.094], [Vector3(0, 1.69, 0.004), 0.081, 0.1], [Vector3(0, 1.745, -0.004), 0.076, 0.094], [Vector3(0, 1.785, -0.01), 0.05, 0.062], [Vector3(0, 1.797, -0.012), 0.004, 0.004]], TAN, 26)
+			for s in [-1.0, 1.0]:
+				ball(Vector3(0.084 * s, 1.655, -0.004), Vector3(0.01, 0.027, 0.018), TAN.darkened(0.1), Vector3(0, 0.35 * s, 0))
+			# the hair: swept straight back, and it has not moved in years
+			var h := Color(0.12, 0.07, 0.045)
+			mat(0.34)
+			loft([[Vector3(0, 1.57, -0.07), 0.05, 0.03], [Vector3(0, 1.62, -0.058), 0.077, 0.056], [Vector3(0, 1.69, -0.036), 0.0885, 0.086], [Vector3(0, 1.74, -0.026), 0.0885, 0.094], [Vector3(0, 1.785, -0.026), 0.076, 0.088], [Vector3(0, 1.812, -0.032), 0.05, 0.064], [Vector3(0, 1.824, -0.036), 0.004, 0.004]], h, 28)
+			ball(Vector3(0, 1.777, 0.034), Vector3(0.066, 0.034, 0.05), h, Vector3(-0.35, 0, 0))  # the front, lifted
+			ball(Vector3(0.012, 1.795, -0.004), Vector3(0.062, 0.036, 0.07), h, Vector3(-0.12, 0, 0))
+			for q in 9:  # comb marks
+				var x := (q - 4) * 0.0135
+				var y := sqrt(1.0 - pow((q - 4) / 5.2, 2.0))
+				limb(Vector3(x * 1.02, 1.783 + 0.026 * y, 0.036), Vector3(x * 1.1, 1.78 + 0.038 * y, -0.03), 0.006, 0.005, h.lightened(0.05))
+			for s in [-1.0, 1.0]:
+				ball(Vector3(0.0785 * s, 1.672, 0.022), Vector3(0.007, 0.036, 0.013), h)
+			xf = Transform3D.IDENTITY
+		"nose":
+			on(0); mat(0.5)
+			loft([[Vector3(0, 1.622, 0.1), 0.006, 0.006], [Vector3(0, 1.632, 0.108), 0.0165, 0.017], [Vector3(0, 1.66, 0.103), 0.0105, 0.014], [Vector3(0, 1.69, 0.096), 0.008, 0.01]], TAN.darkened(0.03), 12)
 		"foamhand":
 			mat(1.0); var f := Color(0.82, 0.79, 0.7); ball(Vector3(0, 0, 0), Vector3(0.4, 0.42, 0.2), f)
 			for i in 4:

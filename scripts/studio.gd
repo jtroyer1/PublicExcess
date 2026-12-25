@@ -41,14 +41,14 @@ var cam: Camera3D
 var env: Environment
 var mat: ShaderMaterial
 var clear_mat: StandardMaterial3D
-var lens_mat: StandardMaterial3D
+var makeup: ShaderMaterial
 var ply: ShaderMaterial
 var floor_mat: ShaderMaterial
 var marks_vp: SubViewport
 var marks: Node2D
 var host_vp: SubViewport
 var _host: MeshInstance3D
-var _host_lens: MeshInstance3D
+var _host_face: MeshInstance3D
 var _key: DirectionalLight3D
 var _warm: Array[SpotLight3D] = []
 var _beacon: SpotLight3D
@@ -73,7 +73,7 @@ var _turn := 0.0
 var _turn_to := 0.0
 var _lean := 0.0
 var _blink := 2.0
-var _felt = null
+var _paint := {}
 var _flick := 1.0
 var _flick_t := 3.0
 var hand_font: Font
@@ -94,11 +94,8 @@ func _ready() -> void:
 	clear_mat.albedo_color = Color(0.75, 0.85, 0.88, 0.2)
 	clear_mat.roughness = 0.08
 	clear_mat.metallic_specular = 0.9
-	lens_mat = StandardMaterial3D.new()
-	lens_mat.emission_enabled = true
-	lens_mat.emission = Color(1.0, 0.84, 0.55)
-	lens_mat.emission_energy_multiplier = 1.6
-	lens_mat.albedo_color = Color(0.5, 0.46, 0.38)
+	makeup = mat.duplicate()  # he has it done; nobody else does
+	makeup.set_shader_parameter("clean", 0.85)
 
 	cam = Camera3D.new()
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
@@ -213,8 +210,8 @@ func _build_host() -> void:
 	host_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(host_vp)
 	var c := Camera3D.new()
-	c.position = Vector3(0.0, 1.62, 1.75)
-	c.fov = 38
+	c.position = Vector3(0.0, 1.69, 1.75)
+	c.fov = 23.5
 	var e := env.duplicate()
 	e.background_color = Color(0.05, 0.06, 0.06)
 	e.ssao_enabled = false
@@ -259,9 +256,9 @@ func _build_host() -> void:
 			sh.rotation.x = PI * 0.5
 		host_vp.add_child(sh)
 	_host = _inst("dazz", host_vp)
-	_host_lens = _inst("lens", _host)
-	_host_lens.material_override = lens_mat
-	_host_lens.position = Vector3(0, 1.73, 0.172)
+	_host.material_override = makeup
+	_host_face = _inst("nose", _host)
+	_host_face.material_override = makeup
 
 
 func _inst(key: String, parent: Node) -> MeshInstance3D:
@@ -553,49 +550,54 @@ func _animate_host(dt: float) -> void:
 	_turn = lerpf(_turn, _turn_to, 1.0 - exp(-dt * 5.0))
 	_lean = lerpf(_lean, 0.03 + 0.07 * _talk * _speaking + 0.02 * sin(t * 1.7), 1.0 - exp(-dt * 9.0))
 	_blink = _blink - dt if _blink > 0.0 else randf_range(1.4, 4.0)
-	lens_mat.emission_energy_multiplier = lerpf(lens_mat.emission_energy_multiplier, 0.4 + 0.3 * _speaking, 1.0 - exp(-dt * 8.0))
 	_host.set_instance_shader_parameter("anim", Vector4(0.0, 0.0, _lean, _turn))
 	_host.set_instance_shader_parameter("arms", _gest)
 	_host.position.y = 0.012 * _talk
-	_host_lens.transform = _head(_lean, _turn)
-	_emote(_host_lens)
+	_host_face.transform = _head(_lean, _turn)
+	_emote(_host_face)
 
 
 ## Where the front of his head is, by the same sums the puppet shader does.
 func _head(lean: float, turn: float) -> Transform3D:
 	var hip := Vector3(0, 0.92, 0)
-	return Transform3D(Basis(Vector3.RIGHT, lean), hip) * Transform3D(Basis(Vector3.UP, turn), -hip) * Transform3D(Basis.IDENTITY, Vector3(0, 1.73, 0.174))
+	return Transform3D(Basis(Vector3.RIGHT, lean), hip) * Transform3D(Basis(Vector3.UP, turn), -hip) * Kit.dazz_head()
 
 
-## Felt features, glued to the lamp.
-func _emote(lens: MeshInstance3D) -> void:
-	if lens.get_child_count() == 0:
-		if _felt == null:
-			_felt = [_flat(Color(0.05, 0.035, 0.03)), _flat(Color(0.30, 0.03, 0.04)), _flat(Color(0.75, 0.72, 0.62)), _flat(Color(0.20, 0.085, 0.03))]
-		for q in [[true, 0], [true, 0], [false, 3], [false, 3], [true, 1], [false, 2], [true, 3], [true, 3]]:  # eyes, brows, mouth, teeth, moustache
+## Everything on his face that moves. Same measurements as the head in kit.gd.
+func _emote(face: MeshInstance3D) -> void:
+	if face.get_child_count() == 0:
+		if _paint.is_empty():
+			var hair := Color(0.11, 0.065, 0.04)
+			_paint = {"white": _flat(Color(0.88, 0.87, 0.83)), "iris": _flat(Color(0.07, 0.05, 0.04)), "skin": _flat(Kit.TAN.darkened(0.06)), "hair": _flat(hair), "mouth": _flat(Color(0.22, 0.03, 0.035)), "teeth": _flat(Color(0.97, 0.96, 0.92))}
+			_paint.iris.roughness = 0.15
+			_paint.teeth.roughness = 0.2
+			_paint.teeth.emission_enabled = true
+			_paint.teeth.emission = Color(0.25, 0.25, 0.24)
+		for n in ["white", "white", "iris", "iris", "skin", "skin", "hair", "hair", "hair", "hair", "mouth", "teeth", "mouth", "mouth"]:
 			var m := MeshInstance3D.new()
-			if q[0]:
-				var sp := SphereMesh.new()
-				sp.radius = 0.5
-				sp.height = 1.0
-				m.mesh = sp
-			else:
-				var bx := BoxMesh.new()
-				m.mesh = bx
-			m.material_override = _felt[q[1]]
+			var sp := SphereMesh.new()
+			sp.radius = 0.5
+			sp.height = 1.0
+			m.mesh = sp
+			m.material_override = _paint[n]
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			lens.add_child(m)
-	var shut := 0.12 if _blink < 0.11 else 1.0
-	var up := 0.022 * _talk
+			face.add_child(m)
+	var up := 0.007 * _talk
+	var lid := 0.0 if _blink < 0.11 else 0.0135  # never entirely open: it is called charm
 	for i in 2:
 		var sd := -1.0 if i == 0 else 1.0
-		_bit(lens, i, Vector3(0.066 * sd, 0.05, 0.016), Vector3(0.036, 0.058 * shut, 0.012))
-		_bit(lens, 2 + i, Vector3(0.068 * sd, 0.104 + up, 0.018), Vector3(0.07, 0.017, 0.012), (-0.12 - 0.3 * _talk) * sd)
-		_bit(lens, 6 + i, Vector3(0.036 * sd, -0.022 + up * 0.25, 0.024), Vector3(0.088, 0.032, 0.016), -0.22 * sd)
-	var h := 0.012 + 0.088 * _talk
-	var w := 0.118 - 0.034 * _talk
-	_bit(lens, 4, Vector3(0, -0.05 - h * 0.5, 0.016), Vector3(w, h, 0.012))
-	_bit(lens, 5, Vector3(0, -0.056 - h * 0.12, 0.022), Vector3(w * 0.62, h * 0.2, 0.006))
+		_bit(face, i, Vector3(0.031 * sd, 1.677, 0.085), Vector3(0.034, 0.022, 0.026))
+		_bit(face, 2 + i, Vector3(0.031 * sd, 1.677, 0.0955), Vector3(0.0155, 0.0165, 0.008))
+		_bit(face, 4 + i, Vector3(0.031 * sd, 1.6775 + lid, 0.0865), Vector3(0.038, 0.024, 0.029))
+		_bit(face, 6 + i, Vector3(0.033 * sd, 1.7025 + up + (0.0055 if i else 0.0), 0.091), Vector3(0.044, 0.0095, 0.016), (0.17 - 0.12 * _talk) * sd)
+		_bit(face, 8 + i, Vector3(0.0145 * sd, 1.6135 + up * 0.2, 0.1055), Vector3(0.033, 0.0085, 0.013), -0.2 * sd)
+	var h := 0.014 + 0.022 * _talk
+	var w := 0.066 - 0.012 * _talk
+	for i in 2:  # the grin
+		var sd := -1.0 if i == 0 else 1.0
+		_bit(face, 12 + i, Vector3((w * 0.5 + 0.001) * sd, 1.6 + 0.002, 0.0905 - 0.002), Vector3(0.017, 0.0048, 0.012), 0.6 * sd)
+	_bit(face, 10, Vector3(0, 1.6035 - h * 0.5, 0.0945), Vector3(w, h, 0.022))
+	_bit(face, 11, Vector3(0, 1.5975, 0.1005), Vector3(w * 0.88, 0.0112, 0.0175))
 
 
 func _bit(lens: Node3D, i: int, pos: Vector3, size: Vector3, roll := 0.0) -> void:
@@ -933,10 +935,11 @@ func _boss(e, _dt: float) -> void:
 			r.node.scale = Vector3.ONE * 1.62
 			r.ph = e.t * 6.0
 			_pose(r, 0.35, 0.06, Vector4(-0.7 - 1.6 * e.mouth, -0.7 - 1.4 * e.mouth, -0.8, -0.8), hurt * 0.9, e.flash * 0.35)
-			var lens := _kid(r, "lens", "lens", Vector3.ZERO)
-			lens.material_override = lens_mat
-			lens.transform = _head(0.06, 0.0)
-			_emote(lens)
+			r.node.material_override = makeup
+			var face := _kid(r, "face", "nose", Vector3.ZERO)
+			face.material_override = makeup
+			face.transform = _head(0.06, 0.0)
+			_emote(face)
 			return
 		"hand":
 			var fist: bool = e.state >= 1 and e.atk == 0

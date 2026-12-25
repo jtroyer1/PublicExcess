@@ -127,7 +127,9 @@ func _process(dt: float) -> void:
 		next_shot = t + float(G.args.get("every", "4"))
 		await RenderingServer.frame_post_draw
 		var im := get_viewport().get_texture().get_image()
-		if G.args.has("crop"):  # native pixels around the contestant
+		if G.args.has("portrait"):  # the host's own camera
+			im = G.stage.host_vp.get_texture().get_image()
+		elif G.args.has("crop"):  # native pixels around the contestant
 			var k := im.get_width() / 1920.0
 			var q: Vector2 = G.to_screen(G.world.players[0].pos if G.world.players.size() > 0 else G.CENTER) * k
 			im = im.get_region(Rect2i(Vector2i(q) - Vector2i(480, 270), Vector2i(960, 540)).intersection(Rect2i(Vector2i.ZERO, im.get_size())))
