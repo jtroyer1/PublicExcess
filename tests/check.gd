@@ -16,7 +16,7 @@ func _ready() -> void:
 	for v in load("res://scripts/player.gd").WEAPONS:
 		if v.yell != "":
 			said.append(v.yell)
-	for v in load("res://scripts/rooms.gd").LIST + load("res://scripts/rooms.gd").TWISTS:
+	for v in load("res://scripts/rooms.gd").LIST + load("res://scripts/rooms.gd").TWISTS + load("res://scripts/rooms.gd").SETTINGS.values():
 		said.append(v.call)
 	var mute := 0
 	for v in said:

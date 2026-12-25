@@ -134,7 +134,7 @@ func update(dt: float) -> void:
 	doubles = maxf(0.0, doubles - dt)
 	dash_cd -= dt
 	var top: float = 415.0 * (1.4 if skates > 0.0 else 1.0) * (0.6 if dazzled > 0.0 else 1.0) * w.floor_slow(pos)
-	var grip := 2.4 if w.twist == "butter" else (7.0 if skates > 0.0 else 16.0)
+	var grip: float = 2.4 if w.twist == "butter" else (minf(7.0, w.setting.get("grip", 16.0)) if skates > 0.0 else w.setting.get("grip", 16.0))
 	vel = vel.lerp(mv * top, G.damp(grip, dt))
 	if dash and not _dash_was and dash_cd <= 0.0:
 		dash_t = 0.17

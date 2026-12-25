@@ -21,21 +21,22 @@ static func create(what: String, sc: float):
 	var W = G.world
 	var me = load("res://scripts/boss.gd")
 	var b = me.new()
+	var far: Vector2 = G.CENTER + Vector2(W.half.x * 0.58, -60)  # the other side of the room from the way in
 	match what:
 		"potentate":
-			b.init(what, G.CENTER + Vector2(0, -190), 760.0 * sc, 88.0, Color(0.72, 0.25, 0.6))
+			b.init(what, far, 760.0 * sc, 88.0, Color(0.72, 0.25, 0.6))
 			b.drop_z = 1500.0
 			for i in 2:
 				b.limb("arm", i, 170.0 * sc, 36.0)
 		"doppler":
-			b.init(what, G.CENTER + Vector2(0, -170), 1150.0 * sc, 84.0, Color(0.5, 0.75, 1.0))
+			b.init(what, far, 1150.0 * sc, 84.0, Color(0.5, 0.75, 1.0))
 			b.drop_z = 1500.0
 		"board":
-			b.init(what, G.CENTER + Vector2(0, -W.half.y + 10), 1.0, 30.0, Color(0.3, 0.3, 0.4))
+			b.init(what, G.CENTER + Vector2(W.half.x * 0.5, -W.half.y + 10), 1.0, 30.0, Color(0.3, 0.3, 0.4))
 			for i in 3:
 				b.limb("head", i, 430.0 * sc, 46.0)
 		"dazz":
-			b.init(what, G.CENTER + Vector2(0, -190), 1600.0 * sc, 72.0, G.GOLD)
+			b.init(what, far, 1600.0 * sc, 72.0, G.GOLD)
 			b.drop_z = 1500.0
 			for i in 2:
 				b.limb("hand", i, 210.0 * sc, 44.0)

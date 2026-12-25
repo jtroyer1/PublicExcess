@@ -2,7 +2,7 @@ extends Node
 ## The running order: title, rounds, wheel, adverts, game over. Owns the scene tree.
 
 const Rooms = preload("res://scripts/rooms.gd")
-enum S { LOAD, TITLE, INTRO, PLAY, CLEAR, WHEEL, ADS, CONTINUE, OVER }
+enum S { LOAD, TITLE, INTRO, PLAY, CLEAR, WHEEL, ADS, CONTINUE, OVER, EXIT }
 
 var state := S.LOAD
 var st := 0.0
@@ -17,6 +17,9 @@ var new_hi := false
 var room_bonus := 0
 var room_note := ""
 var next_twist := "none"
+var map := {}             # this act's floor plan, see Rooms.make_map
+var heading := Vector2.RIGHT  # which way they were going when they left the last room
+const DITHER := 22.0       # how long you get to pick a door
 var wheel_a := 0.0
 var wheel_v := 0.0
 var wheel_state := 0
@@ -181,15 +184,24 @@ func start_game(n: int, from_round := 0) -> void:
 	credits = 3
 	won = false
 	next_twist = "none"
+	map = {}
 	_enter_round()
 
 
 func _enter_round() -> void:
-	var r: Dictionary = Rooms.get_room(round_i)
+	if map.get("group", -1) != floori(round_i / 5.0):
+		_new_map()
+		if G.args.has("set"):  # tests: start in a given setting
+			here().set = G.args.set
+	var r: Dictionary = Rooms.get_room(round_i).duplicate(true)
 	var isb: bool = r.has("boss")
-	G.stage.set_look(Rooms.ACTS[r.act], r.get("theme", -1))
-	G.world.build_room(r, "none" if isb else next_twist, round_i)
+	var place: Dictionary = Rooms.SETTINGS[here().set]
+	if not isb:
+		r.pool.append_array(place.pool)
+	G.stage.set_look(Rooms.ACTS[r.act].merged({"paint": place.paint, "light": place.light}, true), r.get("theme", place.theme))
+	G.world.build_room(r, "none" if isb else next_twist, round_i, {} if isb else place, heading, _ways())
 	G.stage.rebuild()
+	G.stage.dress(here().set)
 	next_twist = "none"
 	Sfx.music("boss" if isb else "stage")
 	Sfx.pitch([1.0, 1.0595, 0.944][r.act] if not isb else 1.0)
@@ -198,6 +210,8 @@ func _enter_round() -> void:
 		G.show.raw_say(r.call, 3)
 	else:
 		G.show.say("syndication", 3)
+	if not isb and round_i % 5 > 0:
+		G.show.raw_say(place.call, 2)
 	for p in G.world.players:
 		if p.state == 2 and G.world.players.size() > 1:  # partners come back for the next round
 			p.state = 0
@@ -207,11 +221,92 @@ func _enter_round() -> void:
 	set_state(S.INTRO)
 
 
+func _new_map() -> void:
+	var g := floori(round_i / 5.0)
+	map = Rooms.make_map(g)
+	heading = Vector2.RIGHT
+	for c in range(1, round_i % 5 + 1):  # joined part way through
+		_step(c, 1)
+
+
+func _step(c: int, row: int) -> void:
+	map.at = Vector2i(c, row)
+	map.path.append(map.at)
+
+
+func here() -> Dictionary:
+	return map.cols[map.at.x][map.at.y]
+
+
+## Doors out of this room: [direction, row in the next column]. The boss is always straight across.
+func _ways() -> Array:
+	var c: int = map.at.x + 1
+	if c >= map.cols.size():
+		return []
+	if map.cols[c][1].boss:
+		return [[Vector2.RIGHT, 1]]
+	var out: Array = []
+	for d in [-1, 0, 1]:
+		var r: int = map.at.y + d
+		if r >= 0 and r < 3:
+			out.append([[Vector2.UP, Vector2.RIGHT, Vector2.DOWN][d + 1], r])
+	return out
+
+
+func _open_doors() -> void:
+	var last: bool = true
+	for e in G.world.exits:
+		if e.row >= 0:
+			e.unlocked = true
+			last = last and map.cols[map.at.x + 1][e.row].boss
+	G.show.say("lastdoor" if last else "exit", 3)
+	Sfx.play("ding", -2)
+	Sfx.play("roll", -6)
+	G.world.guns_on = false
+	set_state(S.EXIT)
+
+
+func _choosing() -> void:
+	var w = G.world
+	if st > 0.6:
+		for p in w.players:
+			if not p.alive():
+				continue
+			for e in w.exits:
+				if e.unlocked and p.pos.distance_to(e.pos) < 112.0:
+					_leave_by(e)
+					return
+	if st > DITHER - 5.0 and int(st) != int(st - get_process_delta_time()):
+		Sfx.play("tick", 2, 0.7)
+	if st > DITHER:
+		var open: Array = w.exits.filter(func(e): return e.unlocked)
+		G.show.say("exitslow", 3)
+		_leave_by(open.pick_random())
+
+
+func _leave_by(e: Dictionary) -> void:
+	heading = e.dir
+	round_i += 1
+	_step(map.at.x + 1, e.row)
+	G.show.unsay("exit")
+	G.show.unsay("lastdoor")
+	Sfx.play("dash", 0, 0.7)
+	if here().mystery:
+		wheel_state = 0
+		wheel_v = randf_range(8.0, 10.0)
+		wheel_t = 0.0
+		wheel_a = randf() * TAU
+		G.show.say("wheel", 3)
+		set_state(S.WHEEL)
+	else:
+		_enter_round()
+
+
 func _room_cleared() -> void:
 	var w = G.world
 	w.finish_room()
 	var fast := maxi(0, int(90.0 - w.room_t))
-	room_bonus = (5000 + round_i * 1500 + fast * 100) * (3 if w.room.has("boss") else 1)
+	room_bonus = (5000 + round_i * 1500 + fast * 100) * (3 if w.room.has("boss") else (2 if here().mystery else 1))
 	G.show.clout += room_bonus
 	room_note = ["Cleared in %d seconds" % int(w.room_t), "The janitor has asked for a transfer", "Several extras are now ex-extras", "Broadcast standards has fainted"].pick_random()
 	G.show.challenge = {}
@@ -229,8 +324,8 @@ func _after_clear() -> void:
 	if was.get("boss", "") == "dazz" and round_i == Rooms.LIST.size() - 1:
 		_finish(true)
 		return
-	round_i += 1
-	if was.has("boss") and round_i % 5 == 0:
+	if (round_i + 1) % 5 == 0:
+		round_i += 1
 		ads_left = 2
 		ad_t = 0.0
 		G.show.say("ad", 3)
@@ -238,16 +333,8 @@ func _after_clear() -> void:
 		Sfx.pitch(1.0)
 		G.world.wipe()
 		set_state(S.ADS)
-	elif Rooms.get_room(round_i).has("boss"):
-		_enter_round()
 	else:
-		wheel_state = 0
-		wheel_v = randf_range(8.0, 10.0)
-		wheel_t = 0.0
-		wheel_a = randf() * TAU
-		G.show.say("wheel", 3)
-		G.world.guns_on = false
-		set_state(S.WHEEL)
+		_open_doors()
 
 
 func _finish(victory: bool) -> void:
@@ -276,6 +363,7 @@ func to_title() -> void:
 	G.world.twist = "none"
 	G.show.reset()
 	G.fx.clear_stage()
+	map = {}
 	G.stage.set_look(Rooms.ACTS[0])
 	G.stage.rebuild()
 	Sfx.music("lobby")
@@ -329,8 +417,11 @@ func _process(raw: float) -> void:
 					_finish(false)
 		S.CLEAR:
 			G.world.update(dt)
-			if st > 3.8:
+			if st > 3.2:
 				_after_clear()
+		S.EXIT:
+			G.world.update(dt)
+			_choosing()
 		S.WHEEL:
 			G.world.update(dt)
 			_wheel(raw)
@@ -376,7 +467,7 @@ func _process(raw: float) -> void:
 					to_title()
 			elif st > 1.0 and _hit("back"):
 				to_title()
-	if _hit("back") and state in [S.INTRO, S.PLAY, S.CLEAR, S.WHEEL, S.CONTINUE] and st > 0.0:
+	if _hit("back") and state in [S.INTRO, S.PLAY, S.CLEAR, S.EXIT, S.WHEEL, S.CONTINUE] and st > 0.0:
 		paused = true
 		panel_i = 0
 		Sfx.loop("beam", false)
@@ -416,6 +507,8 @@ func _camera(raw: float) -> void:
 	z = clampf(minf(1920.0 / (box.size.x + 620.0), 830.0 / (box.size.y + 520.0)), 0.5, 0.8)
 	if state == S.INTRO and st < 1.5:
 		z = 0.5
+	if state == S.EXIT:  # step back far enough to see the doors
+		z = 0.54
 	var want := Vector2.ZERO
 	if w.players.size() == 1:
 		want = w.players[0].aim * Vector2(130, 90)
@@ -454,7 +547,7 @@ func _screen(raw: float) -> void:
 	_warp.set_shader_parameter("flash", Vector4(f.r, f.g, f.b, f.a))
 	_tape.set_shader_parameter("t", fmod(G.hud.t, 100.0))
 	_tape.set_shader_parameter("wear", 1.0 if G.settings.crt else 0.0)
-	var dark: bool = G.world.twist == "dark" and state in [S.INTRO, S.PLAY, S.CLEAR]
+	var dark: bool = G.world.twist == "dark" and state in [S.INTRO, S.PLAY, S.CLEAR, S.EXIT]
 	_dark_a = move_toward(_dark_a, 1.0 if dark else 0.0, raw * 1.5)
 
 

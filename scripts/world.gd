@@ -67,6 +67,8 @@ var haz: Array = []
 var picks: Array = []
 var tvs: Array = []
 var gates: Array = []
+var exits: Array = []     # the big doors: {pos, dir, row, open, unlocked}
+var setting := {}         # Rooms.SETTINGS entry, or {} for a boss
 var timers: Array = []
 var bigs: Array = []
 var grid := {}
@@ -241,7 +243,7 @@ func reset(n: int) -> void:
 
 
 func wipe() -> void:
-	for arr in [enemies, shots, eshots, haz, picks, tvs, timers, gates]:
+	for arr in [enemies, shots, eshots, haz, picks, tvs, timers, gates, exits]:
 		arr.clear()
 	boss = null
 	left = 0
@@ -254,8 +256,9 @@ func wipe() -> void:
 	bigs.clear()
 
 
-func build_room(r: Dictionary, tw: String, index: int) -> void:
+func build_room(r: Dictionary, tw: String, index: int, place := {}, heading := Vector2.RIGHT, ways: Array = []) -> void:
 	wipe()
+	setting = place
 	room = r
 	twist = tw
 	half = r.half
@@ -263,16 +266,27 @@ func build_room(r: Dictionary, tw: String, index: int) -> void:
 	room_t = 0.0
 	_loop_scale = 1.0 + (0.35 if players.size() > 1 else 0.0) + (0.25 if index >= Rooms.LIST.size() else 0.0)
 	G.fx.clear_stage()
+	for d in [Vector2.UP, Vector2.RIGHT, Vector2.DOWN]:
+		var row := -1
+		for q in ways:
+			if q[0] == d:
+				row = q[1]
+		exits.append({"pos": edge_point(d.angle()), "dir": d, "row": row, "open": 0.0, "unlocked": false})
 	for i in 14:  # evenly round the edge, not evenly round the clock
 		gates.append({"pos": edge_point(Vector2(cos(i * TAU / 14.0 + 0.2) * half.x, sin(i * TAU / 14.0 + 0.2) * half.y).angle()), "open": 0.0})
-	for i in int(r.tvs * 2.5):
+	gates = gates.filter(func(g): return exits.all(func(e): return e.pos.distance_to(g.pos) > 200.0))
+	for i in int(r.tvs * 2.5 * place.get("sets", 1.0)):
 		var p := random_spot(110.0, 170.0)
 		if p.distance_to(G.CENTER) > 130.0:
+			if exits.any(func(e): return e.pos.distance_to(p) < 240.0):
+				continue
 			tvs.append({"pos": p, "hp": 6.0, "flash": 0.0, "sd": randf(), "ch": randi() % 5})
 	for i in players.size():
 		var pl = players[i]
 		if pl.state == 0:
-			pl.pos = push_out(G.CENTER + Vector2((i - (players.size() - 1) * 0.5) * 90.0, 40), pl.r)
+			# in through the opposite wall
+			pl.pos = push_out(edge_point((-heading).angle()) + heading * 190.0 + heading.orthogonal() * (i - (players.size() - 1) * 0.5) * 90.0, pl.r)
+			pl.aim = heading
 			pl.vel = Vector2.ZERO
 			pl.push = Vector2.ZERO
 			pl.invuln = 2.0
@@ -363,16 +377,16 @@ func _spawner(dt: float) -> void:
 			if left > 0 and enemies.size() + pending < cap:
 				_send_in(cap)
 	# the audience is generous, in its way
-	_wp -= dt * (3.2 if twist == "happy" else 1.0)
+	_wp -= dt * (3.2 if twist == "happy" else 1.0) * setting.get("guns", 1.0)
 	if _wp <= 0.0:
 		_wp = randf_range(8.0, 11.5)
 		if _count_picks(2) < (8 if twist == "happy" else 5):
 			toss_pick(2, randi_range(1, 10))
-	_pw -= dt
+	_pw -= dt * setting.get("powers", 1.0)
 	if _pw <= 0.0:
 		_pw = randf_range(15, 22)
 		toss_pick(3, _pick_power())
-	_pz -= dt * (7.0 if twist == "jackpot" else 1.0)
+	_pz -= dt * (7.0 if twist == "jackpot" else 1.0) * setting.get("prizes", 1.0)
 	if _pz <= 0.0:
 		_pz = randf_range(4.0, 7.5)
 		toss_pick(1, randi() % 8)
@@ -460,7 +474,7 @@ func hit_enemy(e, dmg: float, kb := Vector2.ZERO, by = null, spark := true) -> b
 	e.hp -= dmg
 	e.flash = 1.0
 	if e.kind != E.BOSS:
-		e.kb += kb / maxf(1.0, e.r / 22.0)
+		e.kb += kb * setting.get("kick", 1.0) / maxf(1.0, e.r / 22.0)
 	if spark:
 		G.fx.gibs(e.pos - kb.normalized() * e.r * 0.4, 3, Color(0.32, 0.02, 0.015) if e.kind != E.BOSS else Color(0.4, 0.33, 0.22), -kb.normalized(), 240)
 	if e.hp <= 0.0:
@@ -769,7 +783,7 @@ func update(dt: float) -> void:
 	_build_grid()
 	u = G.lap("w.grid", u)
 	for p in players:
-		p.push += wind * dt
+		p.push += (wind + Vector2.from_angle(t * 0.4) * setting.get("breeze", 0.0) * (1.0 if spawning else 0.0)) * dt
 		p.update(dt)
 	u = G.lap("w.player", u)
 	_spawner(dt)
@@ -790,6 +804,8 @@ func update(dt: float) -> void:
 		tv.flash = maxf(0.0, tv.flash - dt * 8.0)
 	for g in gates:
 		g.open = maxf(0.0, g.open - dt)
+	for e in exits:
+		e.open = move_toward(e.open, 1.0 if e.unlocked else 0.0, dt * 1.8)
 	enemies = enemies.filter(func(e): return not e.dead)
 	shots = shots.filter(func(s): return not s.dead)
 	eshots = eshots.filter(func(s): return not s.dead)

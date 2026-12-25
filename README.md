@@ -25,8 +25,10 @@ Two contestants: player 1 on keyboard and mouse, player 2 on a gamepad, or two g
 
 - Kills wind the studio clock. At twelve it is **Overkill O'Clock**: ten seconds of x10 clout, endless ammo, and everything you kill explodes.
 - A hit is a strike, and winds the clock back. Three strikes costs a life.
+- Clear a room and up to three doors open. The symbol on each shows what is behind it: ten settings, each with its own floor, scenery and
+  rule. A purple `?` door means the Wheel of Oh No and a double bonus. You always move across the floor plan; the boss is at the far side.
 - 15 rounds in 3 acts with 4 bosses, then endless syndication.
-- 17 kinds of enemy, 10 pick-up weapons, 3 showstoppers, 6 power-ups, 8 prizes, bonus challenges, and the Wheel of Oh No between rounds.
+- 17 kinds of enemy, 10 pick-up weapons, 3 showstoppers, 6 power-ups, 8 prizes, and bonus challenges.
 - The arena is bigger than the screen. The camera follows you (or frames both of you), and scraps of tape at the edges point at what is
   out of shot: red for enemies, green for weapons, gold for everything else.
 - Dazz, your host, gets winched down on an old television at the big moments. He has a line for everything: see `voice/README.md` for how he was recorded. His volume is in Settings, along with
@@ -40,7 +42,7 @@ Two contestants: player 1 on keyboard and mouse, player 2 on a gamepad, or two g
 | `scripts/world.gd` | the simulation (2D): spawning, shots, hazards, pick-ups |
 | `scripts/studio.gd` | the 3D set, lighting and actors that mirror the simulation |
 | `scripts/kit.gd` | every costume, prop and boss, built from primitives |
-| `scripts/rooms.gd` | rounds, enemy mixes, wheel twists |
+| `scripts/rooms.gd` | rounds, settings, the floor plan, enemy mixes, wheel twists |
 | `scripts/show.gd` | host, clock, challenges, prizes, chat |
 | `scripts/sfx.gd` | synthesised sound and music |
 | `voice/` | the host's recordings, and the script that makes them |

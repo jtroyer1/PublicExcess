@@ -34,6 +34,10 @@ func _ready() -> void:
 
 func think(p) -> Array:
 	var w = G.world
+	if G.main.state == G.main.S.EXIT:
+		var open: Array = w.exits.filter(func(e): return e.unlocked)
+		var to: Vector2 = (open[G.main.round_i % open.size()].pos - p.pos).normalized()
+		return [to.rotated(0.9 * sin(t * 2.0)), to, false, false, false]
 	var best = null
 	var bd := INF
 	var flee := Vector2.ZERO
@@ -92,7 +96,7 @@ func _process(dt: float) -> void:
 			G.show.clock = 11.8
 	if m.state != state_was:
 		state_was = m.state
-		print("[%.1f] state=%s round=%d clout=%d kills=%d" % [t, m.S.keys()[m.state], m.round_i + 1, G.show.clout, G.show.kills])
+		print("[%.1f] state=%s at=%s round=%d clout=%d kills=%d" % [t, m.S.keys()[m.state], str(m.map.path.map(func(q): return ("BOSS" if m.map.cols[q.x][q.y].boss else m.map.cols[q.x][q.y].set))) if m.map else "-", m.round_i + 1, G.show.clout, G.show.kills])
 		next_shot = minf(next_shot, t + 1.3)
 	if m.state == m.S.WHEEL and m.st > 1.2 and m.wheel_state == 0:
 		m.press_ok()

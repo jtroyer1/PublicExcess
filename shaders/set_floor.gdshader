@@ -77,6 +77,82 @@ void surface(vec2 p, out vec3 c, out float h, out float r) {
 			float rot = smoothstep(0.55, 0.68, wear);
 			c = mix(c, vec3(0.09, 0.075, 0.06) * (0.6 + grain), rot * 0.8);
 			h = smoothstep(0.0, 3.0, gap) * 0.7 + grain * 0.12 + hash(id) * 0.12 * rot; r = mix(0.38 + 0.25 * grain, 0.95, rot);
+		} else if (theme == 4) { // kitchen lino, not mopped
+			vec2 g = p / 92.0; vec2 id = floor(g); vec2 fr = fract(g);
+			float ck = mod(id.x + id.y, 2.0);
+			c = mix(vec3(0.20, 0.185, 0.14), vec3(0.15, 0.045, 0.035), ck) * (0.75 + 0.4 * hash(id)) * (0.8 + 0.3 * fbm(p / 24.0));
+			float gr = min(min(fr.x, 1.0 - fr.x), min(fr.y, 1.0 - fr.y)) * 92.0;
+			c *= 0.3 + 0.7 * smoothstep(0.5, 3.0, gr);
+			float grease = smoothstep(0.5, 0.64, fbm(p / 110.0 + 40.0));
+			c = mix(c, c * vec3(0.8, 0.66, 0.38), grease * 0.8);
+			float lost = step(0.95, hash(id + 71.0));
+			c = mix(c, base, lost); h = smoothstep(0.0, 4.0, gr) * 0.5 * (1.0 - lost); r = mix(0.42, 0.14, grease);
+		} else if (theme == 5) { // light-up dance floor, most of the bulbs gone
+			vec2 g = p / 150.0; vec2 id = floor(g); vec2 fr = fract(g) - 0.5;
+			float beat = floor(TIME * 1.1 + hash(id + 3.0) * 6.0);
+			float hue = hash(id + beat * 7.0);
+			vec3 ink = hue < 0.3 ? vec3(0.27, 0.045, 0.17) : (hue < 0.58 ? vec3(0.03, 0.19, 0.21) : (hue < 0.8 ? vec3(0.27, 0.17, 0.03) : vec3(0.13, 0.06, 0.28)));
+			float dead = step(0.52, hash(id + 19.0));
+			float e = max(abs(fr.x), abs(fr.y));
+			c = mix(ink * (1.35 - 1.5 * length(fr)), vec3(0.035, 0.032, 0.042), dead) * (0.75 + 0.4 * fbm(p / 30.0));
+			c = mix(c, vec3(0.05, 0.05, 0.055), smoothstep(0.455, 0.47, e));
+			h = smoothstep(0.49, 0.46, e) * 0.5; r = 0.25 + 0.4 * wear;
+		} else if (theme == 6) { // builders' sand, with a tide line painted on
+			float rip = sin(p.y / 11.0 + 5.0 * fbm(p / 130.0) + p.x / 80.0);
+			float gn = noise(p / 1.6);
+			c = mix(vec3(0.21, 0.155, 0.085), vec3(0.30, 0.235, 0.14), fbm(p / 70.0)) * (0.78 + 0.1 * rip + 0.3 * gn);
+			float sea = p.y - half_size.y * 0.62 + 46.0 * sin(p.x / 210.0) + 24.0 * noise(p / 50.0);
+			c = mix(c, vec3(0.03, 0.13, 0.155) * (0.75 + 0.5 * fbm(p / 34.0)), smoothstep(-4.0, 4.0, sea));
+			c = mix(c, vec3(0.38, 0.38, 0.34), smoothstep(16.0, 5.0, abs(sea)) * step(0.35, noise(p / 9.0)));
+			h = (rip * 0.35 + gn * 0.5) * smoothstep(4.0, -4.0, sea); r = mix(0.97, 0.3, smoothstep(-4.0, 4.0, sea));
+		} else if (theme == 7) { // car park
+			float gn = noise(p / 1.7);
+			c = vec3(0.058, 0.06, 0.064) * (0.65 + 0.6 * gn) * (0.75 + 0.5 * fbm(p / 90.0));
+			float bay = abs(mod(p.x + 130.0, 260.0) - 130.0);
+			float ay = abs(p.y);
+			float ln = step(bay, 5.0) * step(250.0, ay) * step(ay, 610.0);
+			ln = max(ln, step(abs(ay - 250.0), 5.0));
+			float ar = max(abs(mod(p.x, 520.0) - 260.0) * 0.55 + abs(p.y) - 34.0, -mod(p.x, 520.0) + 246.0);
+			ln = max(ln, step(ar, 0.0));
+			ln *= step(noise(p / 7.0) * 0.5 + wear, 0.86);
+			c = mix(c, vec3(0.40, 0.33, 0.07), ln * 0.85);
+			float oil = smoothstep(0.64, 0.74, fbm(p / 64.0 + 12.0));
+			c = mix(c, vec3(0.012, 0.012, 0.018), oil); h = gn * 0.55 * (1.0 - oil); r = mix(0.93, 0.13, oil);
+		} else if (theme == 8) { // ice, resurfaced once
+			c = mix(vec3(0.15, 0.21, 0.26), vec3(0.27, 0.35, 0.40), fbm(p / 150.0));
+			float sc = 0.0;
+			for (int i = 0; i < 4; i++) {
+				float an = float(i) * 0.83 + 0.3; vec2 q = vec2(p.x * cos(an) + p.y * sin(an), p.y * cos(an) - p.x * sin(an));
+				q.y += 60.0 * sin(q.x / (240.0 + float(i) * 70.0));
+				float row = floor(q.y / 47.0);
+				sc = max(sc, smoothstep(1.7, 0.4, abs(fract(q.y / 47.0) - 0.5) * 47.0) * step(0.62, hash(vec2(row, floor(q.x / 230.0) + float(i) * 9.0))));
+			}
+			c = mix(c, vec3(0.48, 0.54, 0.57), sc * 0.55);
+			float ring = min(abs(length(p) - 250.0), abs(p.x));
+			c = mix(c, vec3(0.38, 0.07, 0.10), smoothstep(8.0, 5.0, ring) * 0.7);
+			float melt = smoothstep(0.6, 0.68, wear); c = mix(c, base, melt * 0.75);
+			h = sc * -0.3; r = mix(0.12, 0.5, melt);
+		} else if (theme == 9) { // the moon: cement dust over chicken wire
+			float gn = noise(p / 2.4);
+			c = vec3(0.17, 0.168, 0.165) * (0.62 + 0.5 * fbm(p / 60.0) + 0.2 * gn); h = gn * 0.5;
+			for (int i = 0; i < 2; i++) {
+				float sz = i == 0 ? 330.0 : 140.0;
+				vec2 g = p / sz + float(i) * 5.3; vec2 id = floor(g);
+				vec2 o = (vec2(hash(id + 4.0), hash(id + 14.0)) - 0.5) * 0.4;
+				float rad = 0.13 + 0.15 * hash(id + 24.0);
+				vec2 q = fract(g) - 0.5 - o; float l = length(q) / rad;
+				float on_ = step(0.4, hash(id + 34.0));
+				c *= 1.0 - 0.5 * on_ * smoothstep(1.0, 0.55, l);
+				c *= 1.0 + on_ * smoothstep(0.28, 0.0, abs(l - 1.05)) * (0.35 - 0.75 * q.y / rad);
+				h += on_ * smoothstep(0.3, 0.0, abs(l - 1.05)) * 0.9;
+			}
+			r = 0.97;
+		} else if (theme == 10) { // cemetery turf, by the roll
+			float bl = noise(vec2(p.x / 2.0, p.y / 5.5)) * 0.6 + noise(p / 1.4) * 0.4;
+			float strip = floor((p.x + 14.0 * noise(vec2(p.y / 40.0, 2.0))) / 240.0);
+			c = mix(vec3(0.030, 0.062, 0.026), vec3(0.058, 0.098, 0.036), fbm(p / 80.0)) * (0.5 + 0.85 * bl) * (0.82 + 0.3 * hash(vec2(strip, 1.0)));
+			float mud = smoothstep(0.52, 0.62, wear);
+			c = mix(c, vec3(0.072, 0.050, 0.033) * (0.6 + 0.6 * fbm(p / 14.0)), mud); h = bl * 0.9; r = 0.96;
 		} else { // the last set: bare floor, a clock in leftover road paint
 			float rad = length(p) * 0.52; float a = atan(p.y, p.x) / 6.28318;
 			float paint = smoothstep(4.0, 2.0, abs(rad - 346.0) - 5.0);
@@ -128,6 +204,7 @@ void fragment() {
 	c = mix(c, mk.rgb / max(mk.a, 0.02), mk.a);
 	ALBEDO = c;
 	ROUGHNESS = r;
+	if (theme == 5 && sd(p) < 0.0) EMISSION = c * 0.55;
 	SPECULAR = 0.45;
 	vec3 nn = normalize(vec3((h - hx) * bump, 1.0, (h - hy) * bump));
 	NORMAL = normalize((VIEW_MATRIX * vec4(nn, 0.0)).xyz);

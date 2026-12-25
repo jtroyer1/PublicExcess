@@ -60,6 +60,7 @@ var _mark := 0
 var _bodies: Array = []
 var _set: Node3D
 var _gates: Array = []
+var _doors: Array = []
 var _aud: Array[ShaderMaterial] = []
 var _applause: Array[Label3D] = []
 var _talk := 0.0       # how open his mouth is
@@ -314,6 +315,22 @@ func set_look(act: Dictionary, theme := -1) -> void:
 	pal = act
 	floor_mat.set_shader_parameter("theme", act.theme if theme < 0 else theme)
 	ply.set_shader_parameter("paint", act.paint)
+	_key.light_color = act.get("light", Color(0.84, 0.95, 0.88))
+
+
+## Scenery for the setting, stood round the outside wherever there is a gap.
+func dress(place: String) -> void:
+	var w = G.world
+	for i in 26:
+		var a := i * TAU / 26.0 + 0.11
+		var e: Vector2 = w.edge_point(a)
+		var p: Vector2 = e + w.normal_at(e) * (92.0 + 16.0 * (i % 2))
+		if (w.gates + w.exits).any(func(g): return g.pos.distance_to(e) < 125.0):
+			continue
+		var m := _inst("scenery_%s:%d" % [place, i % 3], _set)
+		m.position = p3(p)
+		m.rotation.y = yaw_of((G.CENTER - p).normalized()) + 0.4 * sin(i * 2.3)
+		m.scale = Vector3.ONE * 1.12
 
 
 func rebuild() -> void:
@@ -324,6 +341,7 @@ func rebuild() -> void:
 	for c in _set.get_children():
 		c.queue_free()
 	_gates.clear()
+	_doors.clear()
 	_aud.clear()
 	for b in _bodies:
 		b.rec.node.queue_free()
@@ -344,6 +362,8 @@ func rebuild() -> void:
 		var skip := false
 		for g in w.gates:
 			skip = skip or g.pos.distance_to(m) < 74.0
+		for g in w.exits:
+			skip = skip or g.pos.distance_to(m) < 118.0
 		if not skip:
 			var d := p3(b) - p3(a)
 			boards.append(Transform3D(Basis(Vector3.UP, atan2(-d.z, d.x) + randf_range(-0.02, 0.02)) * Basis.from_scale(Vector3(d.length() * 1.04, randf_range(0.3, 0.36), 0.05)), p3(m, 0.16)))
@@ -356,6 +376,18 @@ func rebuild() -> void:
 		gm.rotation.y = yaw_of(-n)
 		var cu := _inst("curtain", gm)
 		_gates.append([g, cu])
+	for e in w.exits:
+		var dm := _inst("exit", _set)
+		dm.position = p3(e.pos + e.dir * 34.0)
+		dm.rotation.y = yaw_of(-e.dir)
+		var sh := _inst("shutter", dm)
+		var li := OmniLight3D.new()
+		li.light_color = Color(0.45, 1.0, 0.5)
+		li.omni_range = 5.0
+		li.position = Vector3(0, 1.5, 0.7)
+		li.visible = false
+		dm.add_child(li)
+		_doors.append([e, sh, li])
 	# paying customers, some of them awake
 	var seats: Array = [[], [], [], [], []]
 	for row in 3:
@@ -369,6 +401,8 @@ func rebuild() -> void:
 			var blocked := false
 			for g in w.gates:
 				blocked = blocked or g.pos.distance_to(p) < 118.0 + row * 60.0
+			for g in w.exits:
+				blocked = blocked or g.pos.distance_to(p) < 170.0 + row * 70.0
 			if blocked or randf() < 0.1:
 				continue
 			p += Vector2(randf_range(-7, 7), randf_range(-6, 6))
@@ -451,7 +485,7 @@ func update(dt: float) -> void:
 			_flick = 1.0
 	var dark: float = G.main.dark_level()
 	var spot: bool = show.challenge.get("id", "") == "spot" and G.main.state == G.main.S.PLAY
-	var lvl := (1.0 - dark * 0.97) * (1.0 - party * 0.62) * (0.45 if spot else 1.0)
+	var lvl: float = (1.0 - dark * 0.97) * (1.0 - party * 0.62) * (0.45 if spot else 1.0) * w.setting.get("level", 1.0)
 	_key.light_energy = lerpf(_key.light_energy, 0.78 * _flick * lvl, G.damp(18, dt))
 	env.ambient_light_energy = 0.23 * maxf(0.1, lvl)
 	for i in _warm.size():
@@ -487,6 +521,12 @@ func update(dt: float) -> void:
 		var o: float = clampf(g[0].open * 2.0, 0.0, 1.0)
 		g[1].scale = Vector3(1.0 - o * 0.78, 1, 1)
 		g[1].position.x = -0.42 * o
+	for d in _doors:
+		var o: float = d[0].open
+		d[1].position.y = 1.75 * o * o
+		d[1].scale.y = 1.0 - 0.86 * o * o
+		d[2].visible = o > 0.02
+		d[2].light_energy = 3.2 * o * (0.75 + 0.25 * sin(t * 6.0))
 	# the host
 	_animate_host(dt)
 	marks.queue_redraw()

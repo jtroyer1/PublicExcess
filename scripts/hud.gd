@@ -77,7 +77,15 @@ func popdown(dur: float) -> void:
 		_tv_w = 0.0
 		_tv_landed = false
 		_tv_x = 1692.0
-		if G.main.state == G.main.S.PLAY and G.world.players.size() > 0:
+		if G.world.clearing:  # the way on is to the right
+			_tv_x = 228.0
+		elif G.world.room.has("boss"):  # the guest of honour comes on from the right
+			_tv_x = 228.0
+			for pl in G.world.players:
+				var q: Vector2 = G.to_screen(pl.pos)
+				if G.main.state == G.main.S.PLAY and q.x < 520.0 and q.y < 620.0:
+					_tv_x = 1692.0
+		elif G.main.state == G.main.S.PLAY and G.world.players.size() > 0:
 			var x := 0.0
 			for pl in G.world.players:
 				x += G.to_screen(pl.pos).x / G.world.players.size()
@@ -187,6 +195,8 @@ func _draw() -> void:
 				if st == S.INTRO: _intro()
 				if st == S.CLEAR: _clear()
 				if st == S.WHEEL: _wheel()
+				if st == S.EXIT: _doors()
+				if st == S.INTRO or st == S.EXIT: _map(Vector2(34, 742))
 				if st == S.CONTINUE: _continue()
 				if st == S.OVER: _over()
 				if st != S.OVER and st != S.WHEEL:
@@ -680,16 +690,18 @@ func _intro() -> void:
 	draw_line(Vector2(-476, 118), Vector2(476, 118), Color(0.5, 0.5, 0.46), 2)
 	for x in [-160.0, 160.0]:
 		draw_line(Vector2(x, -176), Vector2(x, -100), Color(0.5, 0.5, 0.46), 2)
-	var act: Dictionary = Rooms.ACTS[r.act]
+	var place: Dictionary = Rooms.SETTINGS[G.main.here().set]
 	for q in [[-466.0, "SCENE", str(r.act + 1)], [-146.0, "TAKE", str(G.main.round_i + 1)], [174.0, "SOUND", "probably"]]:
 		G.text(self, Vector2(q[0], -160), q[1], 17, lab, 0, 0, G.INK, G.font_ui)
 		_hand(Vector2(q[0] + 170, -132), q[2], 40, chalk, 1)
-	_hand(Vector2(0, -64), act.name.to_lower(), 27, Color(chalk, 0.7), 1)
+	_hand(Vector2(0, -64), (Rooms.ACTS[r.act].name if isb else place.name).to_lower(), 27, Color(chalk, 0.7), 1)
 	_hand(Vector2(0, 8), r.name.to_lower(), mini(62, int(1220.0 / r.name.length())), chalk if not isb else Color(0.9, 0.5, 0.42), 1)
 	_hand(Vector2(0, 78), r.tag, mini(27, int(1500.0 / r.tag.length())), Color(chalk, 0.75), 1)
 	if G.world.twist != "none":
 		var tw: Dictionary = Rooms.TWISTS.filter(func(x): return x.id == G.world.twist)[0]
 		_hand(Vector2(0, 162), "note: " + tw.name.to_lower(), 32, Color(0.88, 0.7, 0.35), 1)
+	elif not isb:
+		_hand(Vector2(0, 162), place.rule, 30, Color(0.62, 0.8, 0.62), 1)
 	else:
 		G.text(self, Vector2(-466, 162), "PROD.  PUBLIC EXCESS      DIR.  resigned", 22, lab, 0, 0, G.INK, G.font_ui)
 	# clap
@@ -721,6 +733,107 @@ func _clear() -> void:
 	if k > 1.6:
 		_hand(Vector2(0, 88), G.main.room_note.to_lower(), 24, Color(PEN, 0.8), 1)
 	draw_set_transform(Vector2.ZERO)
+
+
+## What it says on each door, held up by a runner.
+func _doors() -> void:
+	var m = G.main
+	var p = _pen
+	var pop := 1.0 - pow(1.0 - clampf(m.st * 3.0, 0, 1), 3.0)
+	for e in G.world.exits:
+		if not e.unlocked:
+			continue
+		var node: Dictionary = m.map.cols[m.map.at.x + 1][e.row]
+		var q: Vector2 = G.to_screen(e.pos)
+		var c: Vector2 = q - e.dir * Vector2(250, 128)
+		c = Vector2(clampf(c.x, 240.0, 1680.0), clampf(c.y, 236.0, 928.0))
+		var nr := 1.0
+		for pl in G.world.players:  # do not stand in front of the talent
+			if pl.alive():
+				nr = minf(nr, clampf((G.to_screen(pl.pos).distance_to(c) - 90.0) / 90.0, 0.25, 1.0))
+		var place: Dictionary = Rooms.SETTINGS[node.set]
+		var nm: String = "somewhere" if node.mystery else (Rooms.get_room(m.round_i + 1).name if node.boss else place.name)
+		var rule: String = "spin the wheel. double bonus" if node.mystery else ("the boss. bring a will" if node.boss else place.rule)
+		draw_set_transform(c, 0.02 * sin(t * 2.0 + e.dir.angle()), Vector2.ONE * pop)
+		draw_rect(Rect2(-188, -48, 390, 108), Color(0, 0, 0, 0.42 * nr))
+		draw_rect(Rect2(-196, -56, 390, 108), Color(SHEET, nr))
+		draw_rect(Rect2(-196, -56, 104, 108), Color(RED_PEN if node.boss else (Color(0.36, 0.23, 0.48) if node.mystery else Color(place.paint.darkened(0.1))), nr))
+		_hand(Vector2(-80, -20), nm.to_lower(), mini(31, int(430.0 / nm.length())), Color(PEN, nr))
+		_hand(Vector2(-80, 22), rule, mini(20, int(440.0 / rule.length())), Color(RED_PEN, nr))
+		p.at(c + Vector2(-144, -2), 0.0, Vector2(1.45, 1.45))
+		_symbol("boss" if node.boss else ("?" if node.mystery else node.set), Color(SHEET, nr))
+		# the arrow
+		p.at(c + e.dir * (Vector2(226, 86) + Vector2.ONE * 7.0 * sin(t * 7.0)), e.dir.angle())
+		p.poly(PackedVector2Array([Vector2(24, 0), Vector2(-8, -24), Vector2(-8, -9), Vector2(-26, -9), Vector2(-26, 9), Vector2(-8, 9), Vector2(-8, 24)]), Color(0.45, 0.85, 0.45))
+		p.end()
+	draw_set_transform(Vector2.ZERO)
+	_ui(Vector2(1610, 1000), "CHOOSE AN EXIT  %d" % maxi(0, ceili(m.DITHER - m.st)), 32, G.PAPER if m.st < m.DITHER - 5.0 or fmod(t, 0.4) < 0.2 else RED_PEN.lightened(0.4))
+
+
+## The floor plan. In on the left, boss at the far side.
+func _map(o: Vector2) -> void:
+	var m = G.main
+	var p = _pen
+	var at_: Vector2i = m.map.at
+	var pos := func(c: int, r: int) -> Vector2: return Vector2(50 + c * 82, 74 + r * 56)
+	draw_set_transform(o, -0.012)
+	_paper(Rect2(0, 0, 432, 236), SHEET, false)
+	_hand(Vector2(16, 24), "floor plan (do not photocopy)", 17, Color(PEN, 0.75))
+	for c in 4:
+		for r in 3:
+			if m.map.cols[c][r] == null:
+				continue
+			for r2 in 3:
+				var n = m.map.cols[c + 1][r2]
+				if n == null or (absi(r2 - r) > 1 and not n.boss):
+					continue
+				var a: Vector2 = pos.call(c, r)
+				var b: Vector2 = pos.call(c + 1, r2)
+				var walked: bool = m.map.path.has(Vector2i(c, r)) and m.map.path.has(Vector2i(c + 1, r2))
+				var next: bool = at_ == Vector2i(c, r)
+				draw_line(a, b, Color(RED_PEN, 0.95) if walked else Color(PEN, 0.75 if next else 0.2), 5.0 if walked else (3.0 if next else 2.0), true)
+	for c in 5:
+		for r in 3:
+			var n = m.map.cols[c][r]
+			if n == null:
+				continue
+			var q: Vector2 = pos.call(c, r)
+			var been: bool = m.map.path.has(Vector2i(c, r))
+			var gone: bool = c <= at_.x and not been
+			var bg: Color = RED_PEN if n.boss else (Color(0.36, 0.23, 0.48) if n.mystery and not been else Rooms.SETTINGS[n.set].paint.darkened(0.1))
+			var s := 25.0 if n.boss else 21.0
+			draw_rect(Rect2(q - Vector2(s, s), Vector2(s, s) * 2.0), Color(bg.lerp(SHEET, 0.72 if gone else 0.0), 1.0))
+			p.at(o + q.rotated(-0.012), -0.012, Vector2(0.62, 0.62) * s / 21.0)
+			_symbol("boss" if n.boss else ("?" if n.mystery and not been else n.set), Color(SHEET, 0.5 if gone else 1.0))
+			p.end()
+			draw_set_transform(o, -0.012)
+			if Vector2i(c, r) == at_:
+				draw_arc(q, 34.0 + 2.0 * sin(t * 5.0), 0.2, TAU - 0.1, 32, RED_PEN, 4.0, true)
+	draw_set_transform(Vector2.ZERO)
+
+
+## Door symbols, about 60 across, centred. The pen must already be in place.
+func _symbol(id: String, c: Color) -> void:
+	var p = _pen
+	var hole := Color(0, 0, 0, 0.55 * c.a)
+	match id:
+		"boss": p.circ(Vector2(0, -5), 21, c); p.rbox(-12, 8, 24, 16, 4, c); p.circ(Vector2(-8, -5), 6, hole); p.circ(Vector2(8, -5), 6, hole); p.box(-5, 14, 2, 9, hole); p.box(3, 14, 2, 9, hole)
+		"?": p.ring(Vector2(0, -9), 12, 7, c, -PI * 0.95, PI * 0.45); p.ln(Vector2(2, 2), Vector2(0, 10), 7, c); p.circ(Vector2(0, 21), 4.5, c)
+		"arcade": p.rbox(-22, 10, 44, 13, 4, c); p.ln(Vector2(0, 12), Vector2(7, -12), 6, c); p.circ(Vector2(8, -15), 10, c); p.circ(Vector2(-13, 9), 4, c)
+		"kitchen": p.circ(Vector2(-7, 4), 18, c); p.circ(Vector2(-7, 4), 13, hole); p.ln(Vector2(6, -9), Vector2(25, -25), 8, c); p.circ(Vector2(-9, 5), 6, c)
+		"disco":
+			p.ln(Vector2(0, -28), Vector2(0, -14), 3, c); p.circ(Vector2(0, 5), 20, c)
+			for i in 3:
+				p.ln(Vector2(-18, -4 + i * 9), Vector2(18, -4 + i * 9), 2, hole); p.ln(Vector2(-9 + i * 9, -13), Vector2(-9 + i * 9, 23), 2, hole)
+		"beach": p.poly(PackedVector2Array([Vector2(-26, 0), Vector2(-19, -14), Vector2(-7, -22), Vector2(7, -22), Vector2(19, -14), Vector2(26, 0)]), c); p.ln(Vector2(0, -2), Vector2(0, 25), 4, c); p.ln(Vector2(-22, 25), Vector2(22, 25), 4, c)
+		"carpark": p.rbox(-26, -3, 52, 16, 5, c); p.poly(PackedVector2Array([Vector2(-17, -3), Vector2(-10, -17), Vector2(11, -17), Vector2(18, -3)]), c); p.circ(Vector2(-14, 14), 7, c); p.circ(Vector2(14, 14), 7, c); p.circ(Vector2(-14, 14), 3, hole); p.circ(Vector2(14, 14), 3, hole)
+		"storm": p.poly(PackedVector2Array([Vector2(6, -27), Vector2(-15, 4), Vector2(-1, 4)]), c); p.poly(PackedVector2Array([Vector2(-6, 27), Vector2(15, -4), Vector2(1, -4)]), c)
+		"ice":
+			for i in 6:
+				var d := Vector2.from_angle(i * PI / 3.0); p.ln(Vector2.ZERO, d * 26.0, 4, c); p.ln(d * 16.0, d * 16.0 + d.rotated(0.8) * 9.0, 3, c); p.ln(d * 16.0, d * 16.0 + d.rotated(-0.8) * 9.0, 3, c)
+		"moon": p.ring(Vector2(0, 0), 16, 13, c, PI * 0.35, PI * 1.65); p.star(Vector2(15, 0), 9, c)
+		"graveyard": p.rbox(-16, -24, 32, 40, 14, c); p.box(-16, 0, 32, 23, c); p.box(-2, -15, 4, 22, hole); p.box(-8, -9, 16, 4, hole); p.box(-25, 21, 50, 4, c)
+		"penthouse": p.poly(PackedVector2Array([Vector2(-25, -14), Vector2(-12, 2), Vector2(0, -22), Vector2(12, 2), Vector2(25, -14), Vector2(20, 18), Vector2(-20, 18)]), c); p.box(-20, 20, 40, 5, c)
 
 
 func _wheel() -> void:

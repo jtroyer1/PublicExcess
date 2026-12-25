@@ -262,6 +262,9 @@ func build(n: String) -> void:
 	var v := int(bits[1]) if bits.size() > 1 else 0
 	var skin: Color = SKINS[v % SKINS.size()]
 	var hair: Color = [Color(0.12, 0.08, 0.05), Color(0.3, 0.2, 0.1), Color(0.05, 0.05, 0.05), Color(0.45, 0.42, 0.4), Color(0.4, 0.16, 0.07)][(v * 2 + 1) % 5]
+	if n.begins_with("scenery_"):
+		_scenery(bits[0].trim_prefix("scenery_"), v)
+		return
 	match bits[0]:
 		"fan":
 			human({"skin": skin, "top": Color(0.62, 0.62, 0.6), "tint": 1.0, "fore": skin if v % 2 else Color(0.62, 0.62, 0.6), "leg": [DENIM, Color(0.2, 0.2, 0.2), Color(0.34, 0.3, 0.22)][v % 3], "hair": hair, "belly": 0.05 * (v % 3), "bald": v % 4 == 3})
@@ -584,6 +587,19 @@ func _props(n: String, v: int, skin: Color) -> void:
 				var d := Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 3.0); cyl(Vector3(0, 0.9, 0), d * 0.55, 0.018, 0.018, STEEL.darkened(0.4))
 			cyl(Vector3(0, 0.4, 0), Vector3(0, 2.3, 0), 0.022, 0.018, STEEL.darkened(0.3)); mat(0.6); box(Vector3(0, 2.4, 0), Vector3(0.36, 0.3, 0.32), BLACK, Vector3(0.5, 0, 0)); mat(0.95); ball(Vector3(0.3, 0.1, 0.3), Vector3(0.24, 0.1, 0.14), Color(0.35, 0.3, 0.2))
 		"sandbag": mat(1.0); ball(Vector3(0, 0.1, 0), Vector3(0.32, 0.12, 0.17), Color(0.36, 0.31, 0.21)); ball(Vector3(0.1, 0.26, 0.02), Vector3(0.3, 0.11, 0.16), Color(0.32, 0.28, 0.19), Vector3(0, 0.4, 0))
+		"exit":  # wide enough for a sofa
+			mat(0.9)
+			for s in [-1.0, 1.0]:
+				box(Vector3(1.12 * s, 0.98, 0), Vector3(0.2, 1.96, 0.3), WOOD.darkened(0.2)); box(Vector3(1.12 * s, 0.98, 0.16), Vector3(0.12, 1.9, 0.03), Color(0.72, 0.55, 0.16))
+				for i in 7:
+					ball(Vector3(1.12 * s, 0.25 + i * 0.27, 0.19), Vector3(0.045, 0.045, 0.045), Color(0.95, 0.9, 0.7) if (i * 3 + int(s)) % 4 else Color(0.12, 0.11, 0.1))
+			box(Vector3(0, 2.05, 0), Vector3(2.5, 0.28, 0.34), WOOD.darkened(0.1)); box(Vector3(0, 2.05, 0.18), Vector3(2.3, 0.17, 0.03), Color(0.62, 0.16, 0.37))
+			box(Vector3(0, 0.02, 0.2), Vector3(2.1, 0.03, 0.9), Color(0.1, 0.09, 0.08)); box(Vector3(0, 0.95, -0.3), Vector3(2.1, 1.9, 0.02), Color(0.03, 0.03, 0.03))
+		"shutter":
+			mat(0.5, 0.6)
+			for i in 12:
+				box(Vector3(0, 0.08 + i * 0.155, 0.02), Vector3(2.04, 0.145, 0.05), STEEL.darkened(0.25 + 0.06 * (i % 2)), Vector3(0.16, 0, 0))
+			mat(0.9); box(Vector3(0, 0.95, 0.07), Vector3(1.3, 0.1, 0.02), Color(0.55, 0.1, 0.08), Vector3(0, 0, 0.35)); box(Vector3(0, 0.95, 0.075), Vector3(1.3, 0.1, 0.02), Color(0.55, 0.1, 0.08), Vector3(0, 0, -0.35))
 		"gate":
 			mat(0.95)
 			for s in [-1.0, 1.0]:
@@ -594,6 +610,74 @@ func _props(n: String, v: int, skin: Color) -> void:
 			for i in 9:
 				cyl(Vector3(-0.5 + i * 0.125, 0.04, 0.03 * (i % 2)), Vector3(-0.5 + i * 0.125, 1.45, 0.03 * (i % 2)), 0.075, 0.07, Color(0.3, 0.045, 0.05).darkened(0.12 * (i % 3)))
 		_: _more(n, v, skin)
+
+
+## Three odds and ends per setting.
+func _scenery(place: String, v: int) -> void:
+	mat(0.9)
+	match place + str(v):
+		"arcade0", "arcade1", "arcade2":
+			var c: Color = [Color(0.12, 0.42, 0.45), Color(0.58, 0.17, 0.36), Color(0.36, 0.23, 0.48)][v]
+			box(Vector3(0, 0.55, 0), Vector3(0.72, 1.1, 0.7), c); box(Vector3(0, 1.4, -0.12), Vector3(0.72, 0.75, 0.46), c); box(Vector3(0, 1.88, 0), Vector3(0.72, 0.24, 0.6), Color(0.8, 0.62, 0.2))
+			box(Vector3(0, 1.4, 0.12), Vector3(0.56, 0.5, 0.03), Color(0.03, 0.05, 0.05), Vector3(-0.2, 0, 0)); box(Vector3(0, 1.06, 0.3), Vector3(0.66, 0.06, 0.34), BLACK, Vector3(0.2, 0, 0))
+			cyl(Vector3(-0.16, 1.07, 0.3), Vector3(-0.16, 1.2, 0.3), 0.012, 0.012, STEEL); ball(Vector3(-0.16, 1.22, 0.3), Vector3(0.04, 0.04, 0.04), Color(0.75, 0.1, 0.08))
+		"kitchen0": mat(0.45, 0.1); box(Vector3(0, 0.95, 0), Vector3(0.85, 1.9, 0.72), Color(0.72, 0.62, 0.34)); box(Vector3(0, 1.3, 0.365), Vector3(0.82, 0.02, 0.01), BLACK); box(Vector3(-0.3, 1.5, 0.39), Vector3(0.04, 0.26, 0.05), STEEL); box(Vector3(-0.3, 0.95, 0.39), Vector3(0.04, 0.4, 0.05), STEEL)
+		"kitchen1": mat(0.5, 0.2); box(Vector3(0, 0.46, 0), Vector3(0.9, 0.92, 0.7), Color(0.75, 0.73, 0.68)); box(Vector3(0, 0.42, 0.36), Vector3(0.66, 0.4, 0.02), BLACK); cyl(Vector3(-0.2, 0.93, 0), Vector3(-0.2, 1.2, 0), 0.2, 0.2, STEEL); cyl(Vector3(0.22, 0.93, 0.1), Vector3(0.22, 0.99, 0.1), 0.15, 0.19, BLACK)
+		"kitchen2":
+			for i in 5:
+				cyl(Vector3(0.03 * sin(i * 2.0), i * 0.26, 0), Vector3(0.03 * sin(i * 2.0), 0.24 + i * 0.26, 0), 0.17, 0.17, [Color(0.55, 0.1, 0.08), Color(0.2, 0.36, 0.2), Color(0.7, 0.55, 0.2)][i % 3])
+		"disco0", "disco1": box(Vector3(0, 0.85, 0), Vector3(0.95, 1.7, 0.6), Color(0.09, 0.08, 0.09)); cyl(Vector3(0, 0.55, 0.28), Vector3(0, 0.55, 0.33), 0.36, 0.33, Color(0.2, 0.19, 0.2)); ball(Vector3(0, 0.55, 0.3), Vector3(0.14, 0.14, 0.08), Color(0.6, 0.2, 0.42)); cyl(Vector3(0, 1.3, 0.28), Vector3(0, 1.3, 0.33), 0.2, 0.18, Color(0.2, 0.19, 0.2)); ball(Vector3(0, 1.3, 0.3), Vector3(0.08, 0.08, 0.06), Color(0.2, 0.55, 0.55))
+		"disco2":
+			cyl(Vector3(0, 0, 0), Vector3(0, 1.4, 0), 0.04, 0.04, STEEL); mat(0.15, 0.9); ball(Vector3(0, 1.75, 0), Vector3(0.42, 0.42, 0.42), Color(0.75, 0.75, 0.8))
+			for i in 26:
+				var d := Vector3(cos(i * 2.4) * sqrt(1.0 - pow(i / 13.0 - 1.0, 2.0)), i / 13.0 - 1.0, sin(i * 2.4) * sqrt(maxf(0.0, 1.0 - pow(i / 13.0 - 1.0, 2.0))))
+				ball(Vector3(0, 1.75, 0) + d * 0.41, Vector3(0.05, 0.05, 0.05), [Color(0.9, 0.5, 0.75), Color(0.4, 0.85, 0.85), Color(0.95, 0.85, 0.5)][i % 3])
+		"beach0", "beach2":
+			for i in 7:
+				limb(Vector3(0.012 * i * i, i * 0.32, 0), Vector3(0.012 * (i + 1) * (i + 1), 0.32 + i * 0.32, 0), 0.11 - i * 0.006, 0.09 - i * 0.006, Color(0.42, 0.29, 0.17).darkened(0.12 * (i % 2)))
+			for i in 7:
+				var d := Vector3(cos(i * 0.9), 0, sin(i * 0.9)); limb(Vector3(0.6, 2.28, 0), Vector3(0.6, 2.38, 0) + d * 0.5, 0.06, 0.1, Color(0.16, 0.38, 0.16)); limb(Vector3(0.6, 2.38, 0) + d * 0.5, Vector3(0.6, 1.95, 0) + d * 0.98, 0.1, 0.02, Color(0.13, 0.31, 0.14))
+		"beach1": cyl(Vector3(0, 0, 0), Vector3(0, 1.7, 0), 0.03, 0.03, Color(0.8, 0.78, 0.7)); cyl(Vector3(0, 1.5, 0), Vector3(0, 1.85, 0), 0.95, 0.04, Color(0.72, 0.24, 0.45)); cyl(Vector3(0, 1.62, 0), Vector3(0, 1.72, 0), 0.66, 0.4, Color(0.82, 0.78, 0.66)); box(Vector3(0.4, 0.2, 0.4), Vector3(0.5, 0.05, 1.2), Color(0.16, 0.46, 0.5), Vector3(-0.2, 0, 0))
+		"carpark0":  # Dazz's van
+			box(Vector3(0, 0.95, -0.3), Vector3(1.2, 1.2, 2.0), Color(0.45, 0.4, 0.3)); box(Vector3(0, 0.6, 0.95), Vector3(1.2, 0.55, 0.6), Color(0.45, 0.4, 0.3)); mat(0.15); box(Vector3(0, 1.2, 0.71), Vector3(1.05, 0.5, 0.04), Color(0.05, 0.07, 0.08)); mat(0.9)
+			for s in [-1.0, 1.0]:
+				cyl(Vector3(0.52 * s, 0.26, 0.8), Vector3(0.66 * s, 0.26, 0.8), 0.26, 0.26, BLACK); cyl(Vector3(0.52 * s, 0.26, -0.9), Vector3(0.66 * s, 0.26, -0.9), 0.26, 0.26, BLACK); ball(Vector3(0.42 * s, 0.62, 1.25), Vector3(0.1, 0.1, 0.04), Color(0.9, 0.86, 0.7))
+			box(Vector3(0.61, 1.1, -0.3), Vector3(0.02, 0.5, 1.3), Color(0.66, 0.23, 0.41))
+		"carpark1", "carpark2":
+			for x in [-0.4, 0.0, 0.4]:
+				cyl(Vector3(x, 0.03, 0), Vector3(x, 0.7, 0), 0.16, 0.03, Color(0.8, 0.3, 0.08)); cyl(Vector3(x, 0.3, 0), Vector3(x, 0.42, 0), 0.115, 0.09, Color(0.85, 0.83, 0.78)); box(Vector3(x, 0.02, 0), Vector3(0.36, 0.04, 0.36), BLACK)
+		"storm0", "storm2":
+			cyl(Vector3(0, 0, 0), Vector3(0, 1.0, 0), 0.05, 0.05, BLACK); mat(0.4, 0.7); cyl(Vector3(0, 1.4, -0.08), Vector3(0, 1.4, 0.08), 0.62, 0.62, STEEL.darkened(0.3))
+			for i in 5:
+				box(Vector3(cos(i * 1.256) * 0.3, 1.4 + sin(i * 1.256) * 0.3, 0.1), Vector3(0.5, 0.18, 0.02), Color(0.7, 0.7, 0.66), Vector3(0.3, 0, i * 1.256))
+		"storm1":
+			cyl(Vector3(0, 0, 0), Vector3(0, 1.2, 0), 0.03, 0.03, BLACK)
+			for i in 5:
+				ball(Vector3(-0.4 + i * 0.2, 1.55 + 0.12 * sin(i * 1.9), 0), Vector3(0.24, 0.2, 0.14), Color(0.62, 0.64, 0.66))
+			box(Vector3(0.05, 1.12, 0.05), Vector3(0.12, 0.42, 0.03), Color(0.85, 0.68, 0.16), Vector3(0, 0, -0.4)); box(Vector3(0.02, 0.82, 0.05), Vector3(0.1, 0.4, 0.03), Color(0.85, 0.68, 0.16), Vector3(0, 0, -0.4))
+		"ice0", "ice2":
+			ball(Vector3(0, 0.42, 0), Vector3(0.45, 0.42, 0.45), Color(0.85, 0.88, 0.92)); ball(Vector3(0, 1.02, 0), Vector3(0.33, 0.3, 0.33), Color(0.85, 0.88, 0.92)); ball(Vector3(0, 1.45, 0), Vector3(0.23, 0.22, 0.23), Color(0.88, 0.9, 0.94))
+			cyl(Vector3(0, 1.45, 0.2), Vector3(0, 1.43, 0.5), 0.04, 0.008, Color(0.8, 0.36, 0.08)); cyl(Vector3(0, 1.62, 0), Vector3(0, 1.64, 0), 0.3, 0.3, BLACK); cyl(Vector3(0, 1.62, 0), Vector3(0, 1.94, 0), 0.19, 0.2, BLACK)
+			for s in [-1.0, 1.0]:
+				ball(Vector3(0.08 * s, 1.5, 0.2), Vector3(0.03, 0.03, 0.02), BLACK); limb(Vector3(0.3 * s, 1.05, 0), Vector3(0.75 * s, 1.35, 0.05), 0.025, 0.015, WOOD)
+		"ice1": mat(0.2); cyl(Vector3(0, 0, 0), Vector3(0, 1.7, 0), 0.3, 0.02, Color(0.6, 0.76, 0.86)); cyl(Vector3(0.32, 0, 0.1), Vector3(0.4, 1.0, 0.1), 0.2, 0.02, Color(0.55, 0.72, 0.84)); cyl(Vector3(-0.32, 0, 0.05), Vector3(-0.42, 1.2, 0.05), 0.22, 0.02, Color(0.62, 0.78, 0.88))
+		"moon0":
+			mat(0.4, 0.3); cyl(Vector3(0, 0.45, 0), Vector3(0, 1.75, 0), 0.34, 0.3, Color(0.78, 0.77, 0.73)); cyl(Vector3(0, 1.75, 0), Vector3(0, 2.4, 0), 0.3, 0.02, Color(0.68, 0.2, 0.36)); cyl(Vector3(0, 0.25, 0), Vector3(0, 0.45, 0), 0.24, 0.16, BLACK); ball(Vector3(0, 1.4, 0.29), Vector3(0.13, 0.13, 0.05), Color(0.1, 0.3, 0.35))
+			for i in 3:
+				xf = Transform3D(Basis(Vector3.UP, i * TAU / 3.0), Vector3.ZERO); box(Vector3(0, 0.4, 0.44), Vector3(0.05, 0.8, 0.4), Color(0.68, 0.2, 0.36), Vector3(-0.35, 0, 0)); xf = Transform3D.IDENTITY
+		"moon1": cyl(Vector3(0, 0, 0), Vector3(0, 1.9, 0), 0.025, 0.025, STEEL); box(Vector3(0.42, 1.62, 0), Vector3(0.8, 0.5, 0.02), Color(0.66, 0.23, 0.41)); box(Vector3(0.42, 1.62, 0.012), Vector3(0.8, 0.14, 0.02), Color(0.8, 0.78, 0.7))
+		"moon2": ball(Vector3(0, 0.2, 0), Vector3(0.6, 0.34, 0.45), Color(0.4, 0.4, 0.42)); ball(Vector3(0.45, 0.12, 0.2), Vector3(0.3, 0.2, 0.28), Color(0.34, 0.34, 0.36))
+		"graveyard0", "graveyard1":
+			box(Vector3(0, 0.45, 0), Vector3(0.62, 0.9, 0.16), Color(0.36, 0.37, 0.36), Vector3(0.05, 0, 0.09 - 0.16 * v)); cyl(Vector3(0, 0.88, -0.08), Vector3(0, 0.88, 0.08), 0.31, 0.31, Color(0.36, 0.37, 0.36)); box(Vector3(0, 0.82, 0.1), Vector3(0.34, 0.05, 0.02), BLACK); box(Vector3(0, 0.66, 0.1), Vector3(0.4, 0.04, 0.02), BLACK); ball(Vector3(0, 0.04, 0.5), Vector3(0.4, 0.12, 0.6), Color(0.14, 0.1, 0.07))
+		"graveyard2":
+			limb(Vector3(0, 0, 0), Vector3(0.05, 1.2, 0), 0.13, 0.08, Color(0.13, 0.1, 0.08))
+			for q in [[1.2, 0.6, 2.0], [1.0, -0.65, 1.75], [1.2, -0.25, 2.2], [0.75, 0.55, 1.2]]:
+				limb(Vector3(0.05, q[0], 0), Vector3(q[1], q[2], 0.1), 0.06, 0.012, Color(0.13, 0.1, 0.08))
+		"penthouse0", "penthouse2":
+			mat(0.4); cyl(Vector3(0, 0, 0), Vector3(0, 0.5, 0), 0.2, 0.28, Color(0.6, 0.45, 0.16)); mat(1.0)
+			for i in 8:
+				limb(Vector3(0, 0.5, 0), Vector3(cos(i * 0.8) * 0.45, 1.25 + 0.2 * sin(i * 3.0), sin(i * 0.8) * 0.45), 0.03, 0.07, Color(0.14, 0.3, 0.16))
+		"penthouse1": mat(0.6); cyl(Vector3(0, 0, 0), Vector3(0, 1.0, 0), 0.28, 0.24, Color(0.75, 0.73, 0.68)); cyl(Vector3(0, 1.0, 0), Vector3(0, 1.08, 0), 0.32, 0.32, Color(0.75, 0.73, 0.68)); cyl(Vector3(0, 1.08, 0), Vector3(0, 1.35, 0), 0.16, 0.1, Color(0.66, 0.23, 0.41)); ball(Vector3(0, 1.55, 0), Vector3(0.17, 0.22, 0.18), Color(0.66, 0.23, 0.41))
 
 
 func _more(n: String, v: int, skin: Color) -> void:

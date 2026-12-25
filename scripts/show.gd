@@ -35,6 +35,9 @@ const LINES := {
 	"win": ["You've won my job! It pays in soup! I'm free! I'm free!", "You beat the host! You beat the house! You beat the health inspector! The show! Is! Yours!"],
 	"ad": ["We'll be right back! Legally, we have to be!", "Don't you dare touch that dial! They paid us in cash!"],
 	"pinata": ["Loose piñata! Loose piñata! It has my car keys!"],
+	"exit": ["Pick a door! Any door! They're all terrible!", "Choose your exit! I can't! I'm under contract!", "Which way now? Don't ask me! I came in through a window!"],
+	"exitslow": ["Too slow! I've picked one for you! You're welcome!"],
+	"lastdoor": ["One door left! It's the big one! It was lovely knowing you!"],
 	"syndication": ["It's a rerun, folks! Just like my career!", "You thought it was over? Welcome to syndication, baby! It never ends!", "Another night! Another body count! Let's go again!"],
 }
 const NAMES := ["xX_popcorn_Xx", "gran_of_doom", "bleachers_bob", "LaserTina", "dave_unit9", "notarobot_4", "mildly_haunted", "couchgoblin", "SnackLord", "ad_break_enjoyer", "kevin?", "judge_mental", "MoistCritter", "stage_mum_99", "voidwatcher"]
@@ -262,7 +265,7 @@ func on_kill(e) -> void:
 	combo_t = 1.1
 	excitement = minf(1.0, excitement + 0.05)
 	if overkill <= 0.0:
-		clock += 9.0 / float(G.world.room.get("total", 70)) * (0.7 + minf(1.5, e.pts * 0.002))
+		clock += G.world.setting.get("clock", 1.0) * 9.0 / float(G.world.room.get("total", 70)) * (0.7 + minf(1.5, e.pts * 0.002))
 		if clock >= 12.0:
 			_strike_twelve()
 	if randf() < 0.07:
