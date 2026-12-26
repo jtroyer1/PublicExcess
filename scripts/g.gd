@@ -153,3 +153,8 @@ func lap(k: String, since: int) -> int:
 	var now := Time.get_ticks_usec()
 	prof[k] = prof.get(k, 0) + now - since
 	return now
+
+
+## The recordings are read as plain files. In a finished build they sit in a folder next to the game.
+func voice_dir() -> String:
+	return "res://voice/" if OS.has_feature("editor") else OS.get_executable_path().get_base_dir() + "/voice/"

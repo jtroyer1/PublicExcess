@@ -1,0 +1,39 @@
+# Push a tag such as v1.0 and a Windows download appears under Releases.
+name: release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  windows:
+    runs-on: ubuntu-latest
+    env:
+      GODOT: "4.8"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get Godot
+        run: |
+          base="https://github.com/godotengine/godot/releases/download/${GODOT}-stable"
+          curl -fsSLO "$base/Godot_v${GODOT}-stable_linux.x86_64.zip"
+          curl -fsSLO "$base/Godot_v${GODOT}-stable_export_templates.tpz"
+          unzip -q "Godot_v${GODOT}-stable_linux.x86_64.zip" -d "$RUNNER_TEMP/godot"
+          mkdir -p ~/.local/share/godot/export_templates
+          unzip -q "Godot_v${GODOT}-stable_export_templates.tpz" -d "$RUNNER_TEMP/tpl"
+          mv "$RUNNER_TEMP/tpl/templates" ~/.local/share/godot/export_templates/${GODOT}.stable
+          rm Godot_v*
+      - name: Build
+        run: |
+          godot="$RUNNER_TEMP/godot/Godot_v${GODOT}-stable_linux.x86_64"
+          out="$RUNNER_TEMP/PublicExcess"
+          mkdir -p "$out/voice"
+          "$godot" --headless --path . --import
+          "$godot" --headless --path . --export-release Windows "$out/PublicExcess.exe"
+          test -s "$out/PublicExcess.exe"
+          cp voice/*.ogg "$out/voice/"
+          cp LICENSE "$out/LICENSE.txt"
+          cd "$RUNNER_TEMP" && zip -qr PublicExcess-windows.zip PublicExcess
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP/PublicExcess-windows.zip" --repo "$GITHUB_REPOSITORY" --title "Public Excess $GITHUB_REF_NAME" --notes "Windows 10 or 11. Unzip the whole folder and run PublicExcess.exe. The game is not signed, so Windows may warn you the first time."

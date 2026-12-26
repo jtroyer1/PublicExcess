@@ -107,24 +107,55 @@ def ending(x, sr):
     return float(rms(x[-int(0.12 * sr):-int(0.06 * sr)]) - rms(x))
 
 
-def breathe(x, sr, more=0.22):
-    """Longer pauses between his sentences: every quiet spot of 90 ms or more is stretched."""
+def pace(x, sr, text, ear):
+    """Rests belong between his sentences, not inside them. Finds the end of each sentence by ear and sets the pause there;
+    a hesitation anywhere else is tightened."""
+    y = torchaudio.functional.resample(torch.tensor(x), sr, 16000).numpy()
+    heard = [w for s in ear.transcribe(y, language="en", word_timestamps=True)[0] for w in s.words]
+    said, ends = [], {}
+    for s in re.findall(r"[^.!?]+[.!?]+", text):
+        said += norm(s)
+        ends[len(said) - 1] = len(norm(s))
+    said_at = {}  # word of the script -> when it finished, when the next began
+    flat = [(n, w) for w in heard for n in norm(w.word)]
+    for a, b, n in SequenceMatcher(None, said, [f[0] for f in flat]).get_matching_blocks():
+        for q in range(n):
+            if a + q in ends and b + q + 1 < len(flat):
+                said_at[a + q] = (flat[b + q][1].end, flat[b + q + 1][1].start)
     n = int(0.01 * sr)
     e = np.array([np.sqrt((x[i:i + n] ** 2).mean()) for i in range(0, len(x) - n, n)])
     quiet = e < 0.045 * np.percentile(e, 95)
-    out, last, i = [], 0, 0
+    spans, i = [], 0
     while i < len(quiet):
         j = i
         while j < len(quiet) and quiet[j]:
             j += 1
-        if j - i >= 9 and i > 20 and j < len(quiet) - 8:
-            mid, f = (i + j) // 2 * n, n * 2
-            a, b = x[last:mid].copy(), x[mid:]
-            a[-f:] *= np.linspace(1, 0, f)
-            x[mid:mid + f] *= np.linspace(0, 1, f)
-            out += [a, np.zeros(int(more * sr), dtype=x.dtype)]
-            last = mid
+        if j - i >= 5 and i > 8 and j < len(quiet) - 8:
+            spans.append((i, j))
         i = max(j, i + 1)
+    rest = {}  # one rest for each sentence end: the longest quiet spot near it
+    for a, (t0, t1) in said_at.items():
+        near = [s for s in spans if s not in rest and s[0] / 100 < t1 + 0.12 and s[1] / 100 > t0 - 0.12]
+        if near:
+            rest[max(near, key=lambda s: s[1] - s[0])] = a
+    out, last = [], 0
+    for i, j in spans:
+        now = (j - i) / 100
+        if (i, j) in rest:  # a big finish! word! by! word! keeps moving
+            nxt = min((ends[b] for b in ends if b > rest[(i, j)]), default=9)
+            want = 0.26 if min(ends[rest[(i, j)]], nxt) == 1 else 0.46
+        else:
+            want = min(now, 0.13)
+        if abs(want - now) < 0.02:
+            continue
+        f = min(int(0.02 * sr), (j - i) * n // 4)
+        keep = int(min(now, want) * sr / 2)
+        a, b = x[last:max(last, i * n + keep)].copy(), max(j * n - keep, i * n + keep)
+        if len(a) > f:
+            a[-f:] *= np.linspace(1, 0, f)
+        x[b:b + f] *= np.linspace(0, 1, f)
+        out += [a, np.zeros(int(max(0.0, want - now) * sr), dtype=x.dtype)]
+        last = b
     return np.concatenate(out + [x[last:]])
 
 
@@ -227,7 +258,7 @@ def record(a, booth):
             if best is None or m["score"] > best[0]["score"]:
                 best = (m, x)
         m, x = best
-        sf.write(f, master(breathe(x, sr)), sr, format="OGG", subtype="VORBIS")
+        sf.write(f, master(pace(x, sr, t, booth.ear)), sr, format="OGG", subtype="VORBIS")
         log.append(dict(text=t, file=name(t), **m))
         print(f"{i + 1:3}/{len(todo)} words={m['words']:.2f} f0={m['f0']:.0f} span={m['span']:.1f} same={m['same']:.2f} end={m['end']:.0f} {m['dur']:.1f}s  {t}   [{m['heard']}]", flush=True)
     if a.out == HERE and not a.only:

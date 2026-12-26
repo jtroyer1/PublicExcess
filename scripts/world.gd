@@ -67,6 +67,8 @@ var haz: Array = []
 var picks: Array = []
 var tvs: Array = []
 var gates: Array = []
+const Shop = preload("res://scripts/shop.gd")
+var stock: Array = []     # what the gift shop has left
 var exits: Array = []     # the big doors: {pos, dir, row, open, unlocked}
 var setting := {}         # Rooms.SETTINGS entry, or {} for a boss
 var timers: Array = []
@@ -243,7 +245,7 @@ func reset(n: int) -> void:
 
 
 func wipe() -> void:
-	for arr in [enemies, shots, eshots, haz, picks, tvs, timers, gates, exits]:
+	for arr in [enemies, shots, eshots, haz, picks, tvs, timers, gates, exits, stock]:
 		arr.clear()
 	boss = null
 	left = 0
@@ -1156,6 +1158,9 @@ func draw_marks(c: Node2D) -> void:
 	for p in players:
 		if p.alive():
 			Props.chalk(_mpen, p, t)
+	for s in stock:
+		if not s.sold:
+			Shop.marks(_mpen, s, t)
 	for h in haz:
 		Props.haz_under(_mpen, h, t)
 	for s in shots:

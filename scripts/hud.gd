@@ -249,7 +249,9 @@ func _draw() -> void:
 				if st == S.INTRO: _intro()
 				if st == S.CLEAR: _clear()
 				if st == S.WHEEL: _wheel()
-				if st == S.EXIT: _doors()
+				if st == S.EXIT:
+					_shop()
+					_doors()
 				if st == S.INTRO or st == S.EXIT: _map(Vector2(34, 742))
 				if st == S.CONTINUE: _continue()
 				if st == S.OVER: _over()
@@ -865,6 +867,39 @@ func _doors() -> void:
 	_ui(Vector2(1610, 1000), "CHOOSE AN EXIT  %d" % maxi(0, ceili(m.DITHER - m.st)), 32, G.PAPER if m.st < m.DITHER - 5.0 or fmod(t, 0.4) < 0.2 else RED_PEN.lightened(0.4))
 
 
+## Price tags.
+func _shop() -> void:
+	var w = G.world
+	if w.stock.is_empty():
+		return
+	var pop := 1.0 - pow(1.0 - clampf(G.main.st * 2.5 - 0.3, 0, 1), 3.0)
+	var top := INF
+	for s in w.stock:
+		var q: Vector2 = G.to_screen(s.pos)
+		top = minf(top, q.y)
+		var c := q + Vector2(0, 92)
+		var al := 1.0
+		for pl in w.players:
+			if pl.alive() and G.to_screen(pl.pos).distance_to(c) < 80.0:
+				al = 0.45
+		var rich: bool = G.show.clout >= w.Shop.price(s)
+		draw_set_transform(c, 0.03 * sin(s.pos.x), Vector2.ONE * pop)
+		draw_rect(Rect2(-100, -40, 210, 104), Color(0, 0, 0, 0.4 * al))
+		draw_rect(Rect2(-105, -46, 210, 104), Color(SHEET, al))
+		_hand(Vector2(0, -24), s.nm, mini(24, int(355.0 / s.nm.length())), Color(PEN, al), 1)
+		_hand(Vector2(0, 4), s.joke, mini(18, int(365.0 / s.joke.length())), Color(G.INK, 0.75 * al), 1)
+		G.text(self, Vector2(0, 36), G.commas(s.paid if s.sold else w.Shop.price(s)), 29, Color(Color(0.1, 0.4, 0.14) if rich or s.sold else RED_PEN, al), 1)
+		if s.sold:
+			Props.tape(_pen, c + Vector2(-52, -14), "sold", 26, -0.2, Color(0.75, 0.2, 0.14), G.PAPER)
+			_pen.end()
+	draw_set_transform(Vector2.ZERO)
+	if pop > 0.9:
+		var mid: float = G.to_screen(G.CENTER).x
+		Props.tape(_pen, Vector2(mid, top - 92), "dazz's gift shop: stand on it, you bought it", 25, -0.012, Color(0.86, 0.74, 0.36), RED_PEN)
+		_pen.end()
+		draw_set_transform(Vector2.ZERO)
+
+
 ## The floor plan. In on the left, boss at the far side.
 func _map(o: Vector2) -> void:
 	var m = G.main
@@ -1079,8 +1114,10 @@ func _over() -> void:
 		_hand(Vector2(0, -130), "prizes: none. not even the duck.", 32, PEN, 1)
 	draw_line(Vector2(-570, 90), Vector2(570, 90), G.INK, 2)
 	G.text(self, Vector2(-560, 150), "TOTAL CLOUT", 30, G.INK, 0, 0, G.INK, G.font_ui)
-	G.text(self, Vector2(560, 150), G.commas(show.clout), 82, G.INK, 2)
+	G.text(self, Vector2(560, 150), G.commas(show.clout + show.spent), 82, G.INK, 2)
 	_hand(Vector2(0, 236), "%d dismissed  /  best run %d  /  %d strikes  /  reached round %d" % [show.kills, show.best_combo, show.strikes_taken, G.main.round_i + 1], 24, PEN, 1)
+	if show.bought > 0:
+		_hand(Vector2(0, 278), "%s of that went to the gift shop%s" % [G.commas(show.spent), "" if show.tat == 0 else ", on things like a shoelace"], 21, RED_PEN, 1)
 	if G.main.new_hi:
 		Props.tape(p, o + Vector2(-190, 154), "station record", 25, -0.05, Color(0.86, 0.74, 0.36), RED_PEN)
 		draw_set_transform(o, -0.008)
@@ -1142,7 +1179,7 @@ func _how() -> void:
 		_hand(Vector2(530, y + 76 + i * 46), L[i][0], 25, RED_PEN)
 		G.text(self, Vector2(900, y + 76 + i * 46), L[i][1], 24, G.INK, 0, 0, G.INK, G.font_ui)
 		G.text(self, Vector2(1190, y + 76 + i * 46), L[i][2], 24, G.INK, 0, 0, G.INK, G.font_ui)
-	var tips := ["Kills wind the clock. When it strikes twelve, it's Overkill O'Clock:", "x10 clout, infinite ammo, and everything you kill explodes.", "Taking a hit is a strike and winds the clock back. Three strikes costs a life.", "TV sets are full of TNT. Buzzers explode near anyone, including their friends.", "Two contestants: P1 on keyboard + mouse, P2 on gamepad (or two gamepads)."]
+	var tips := ["Kills wind the clock. When it strikes twelve, it's Overkill O'Clock:", "x10 clout, infinite ammo, and everything you kill explodes. Clout buys things in the gift shop.", "Taking a hit is a strike and winds the clock back. Three strikes costs a life.", "TV sets are full of TNT. Buzzers explode near anyone, including their friends.", "Two contestants: P1 on keyboard + mouse, P2 on gamepad (or two gamepads)."]
 	for i in tips.size():
 		G.text(self, Vector2(952, y + 340 + i * 48), tips[i], 23, G.INK if i > 1 else RED_PEN, 1, 0, G.INK, G.font_ui)
 	_hand(Vector2(952, y + 636), "fire or esc to go back", 27, PEN, 1)

@@ -35,6 +35,10 @@ func _ready() -> void:
 func think(p) -> Array:
 	var w = G.world
 	if G.main.state == G.main.S.EXIT:
+		if G.main.st < 14.0:  # a little shopping first
+			for s in w.stock:
+				if not s.sold and not s.told and G.show.clout >= w.Shop.price(s):
+					return [((s.pos - p.pos) / 40.0).limit_length(1.0) if s.ready else Vector2.UP, Vector2.UP, false, false, false]
 		var open: Array = w.exits.filter(func(e): return e.unlocked)
 		var to: Vector2 = (open[G.main.round_i % open.size()].pos - p.pos).normalized()
 		return [to.rotated(0.9 * sin(t * 2.0)), to, false, false, false]
@@ -147,6 +151,7 @@ func _process(dt: float) -> void:
 			var w: AudioStreamWAV = _rec[b].get_recording()
 			w.save_to_wav("%s/mix_%s.wav" % [G.args.shots, b])
 		print("HOST interrupted=%d" % G.show.cuts)
+		print("SHOP bought=%d spent=%d tat=%d" % [G.show.bought, G.show.spent, G.show.tat])
 		print("TV on show %.1fs, over a contestant %.1fs" % G.hud.tv_time)
 		print("BOT DONE clout=%d kills=%d round=%d" % [G.show.clout, G.show.kills, m.round_i + 1])
 		get_tree().quit()

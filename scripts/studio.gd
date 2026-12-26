@@ -808,6 +808,9 @@ func _sync(dt: float) -> void:
 		r.node.set_instance_shader_parameter("misc", Vector4(tv.sd, 0, tv.flash * 0.5, 0))
 	for k in w.picks:
 		_pick(k)
+	for k in w.stock:
+		if not k.sold:
+			_pick(k)
 	for s in w.shots:
 		_shot(s, false)
 	for s in w.eshots:

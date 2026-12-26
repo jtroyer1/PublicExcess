@@ -24,7 +24,13 @@ const LINES := {
 	"boss": ["Our next guest gets a dressing room! I get changed in the van!", "Sweeps week, everybody! We spent the entire budget on this one!", "Our next guest needs no introduction! He needs a ramp!"],
 	"dazz": ["You want something done right? Then you kill the contestant yourself!"],
 	"dazz2": ["Overtime! I am not leaving this stage! And neither! Are! You!"],
-	"part": ["That came right off! That was load-bearing!"],
+	"part": ["That came right off! That was load-bearing!", "There goes a piece! We glue it back on for matinees!", "Ohhh! That was the expensive half!", "Somebody pick that up! It's a rental!"],
+	"half": ["Halfway dead! I had money on the other guy!", "He's wobbling, folks! So is the ceiling!", "He is not acting! He was never that good!", "Keep going! He took my parking space!"],
+	"bossdead": ["The guest of honor has left the building! In several directions!", "Cancelled! Live on air! I have never been so jealous!", "He was our biggest star! He owed me forty dollars! He still does!"],
+	"shop": ["Welcome to the gift shop! Nothing is a gift!", "The gift shop is open! I get four percent! Please! Buy something!", "Everything in the shop fell off a truck! I was driving the truck!"],
+	"bought": ["Sold! No refunds! No returns! No eye contact!", "Sold! To the person covered in blood!", "A sale! I can eat tonight!", "Excellent choice! I have no idea what it does!"],
+	"tat": ["You bought that? On purpose?", "Oh, what a terrible decision! Thank you!", "That was in my bathroom this morning!"],
+	"broke": ["You can't afford it! Neither can I!", "Put it down! You break it, I have to pay for it!"],
 	"wind": ["Hold on to your wigs! That is an industrial fan!"],
 	"challenge": ["Bonus challenge! I made it up just now! It shows!", "Bonus challenge! There's a voucher in it!", "Sudden sponsor challenge! Impress the man with the money!"],
 	"chwin": ["You won! I've never won anything! Not even custody of the dog!", "They did it! I am furious! I mean, congratulations!", "Challenge complete! Applause! The sign is on, people! Applause!"],
@@ -86,7 +92,12 @@ var combo_t := 0.0
 var best_combo := 0
 var kills := 0
 var strikes_taken := 0
-var next_life := 120000
+var next_life := 120000  # of everything ever earned, spent or not
+var spent := 0           # in the gift shop
+var bought := 0
+var tat := 0             # things bought that do nothing
+var shopped := false
+var _half := false       # he has remarked on the boss being half dead
 var excitement := 0.0
 var _host: AudioStreamPlayer
 var _bags := {}
@@ -129,6 +140,10 @@ func reset() -> void:
 	best_combo = 0
 	strikes_taken = 0
 	next_life = 120000
+	spent = 0
+	bought = 0
+	tat = 0
+	shopped = false
 	challenge = {}
 	ch_cd = 14.0
 
@@ -193,7 +208,7 @@ func _speak(key: String, pri: int) -> void:
 	caption = s
 	cap_dur = 1.3 + s.length() * 0.058
 	if G.settings.host > 0.01:
-		var f := "res://voice/%s.ogg" % s.md5_text().left(10)
+		var f := G.voice_dir() + "%s.ogg" % s.md5_text().left(10)
 		var v := AudioStreamOggVorbis.load_from_file(f) if FileAccess.file_exists(f) else null
 		if v:
 			if _host.playing:
@@ -265,7 +280,7 @@ func heckled(s: String) -> void:
 		if x != "!" and not all.has(x):
 			all.append(x)
 	heckle = {"text": s, "t": 0.0, "dur": 1.6 + s.length() * 0.05, "who": 9 if s in ["Woo.", "Yay."] else all.find(s) % 4}
-	var f := "res://voice/%s.ogg" % ("crowd:" + s).md5_text().left(10)
+	var f := G.voice_dir() + "%s.ogg" % ("crowd:" + s).md5_text().left(10)
 	if G.settings.host > 0.01 and FileAccess.file_exists(f):
 		_crowd.stream = AudioStreamOggVorbis.load_from_file(f)
 		_crowd.play()
@@ -333,6 +348,13 @@ func update(dt: float) -> void:
 ## Only while a room is live.
 func play_update(dt: float) -> void:
 	var w = G.world
+	if w.boss and w.boss.bk != "dazz":
+		var hp: Vector2 = w.boss.total_hp()
+		if hp.y > 0.0 and hp.x / hp.y > 0.9:
+			_half = false
+		elif not _half and hp.x / maxf(hp.y, 1.0) < 0.5:
+			_half = true
+			say("half", 2)
 	_bit_cd -= dt
 	if _bit_cd <= 0.0 and overkill <= 0.0 and cap_t <= 0.0 and _gap <= 0.0 and _queue.is_empty() and not w.room.has("boss"):
 		_bit_cd = randf_range(24.0, 38.0)
@@ -359,7 +381,7 @@ func play_update(dt: float) -> void:
 				Sfx.play("boo", -7)
 		else:
 			_low = 0.0
-	if clout >= next_life:
+	if clout + spent >= next_life:
 		next_life = int(next_life * 2.6)
 		for p in w.players:
 			if p.state == 2:
@@ -453,7 +475,7 @@ func on_pick(k, p) -> void:
 			G.fx.confetti(p.pos, 18, 420)
 			Sfx.play("prize", -5)
 			excitement = minf(1.0, excitement + 0.3)
-			if randf() < 0.25:
+			if randf() < 0.25 and not G.world.clearing:
 				say("prize", 0)
 		2:
 			p.give(k.id)
@@ -461,7 +483,7 @@ func on_pick(k, p) -> void:
 			G.fx.say(at, W.name + "!", 38, G.hot(W.col, 1.4), 1.3)
 			G.fx.ring(p.pos, 90, W.col)
 			Sfx.play("weapon", -4)
-			if cap_pri < 2 or cap_t <= 0.0:
+			if not G.world.clearing and (cap_pri < 2 or cap_t <= 0.0):
 				raw_say(W.yell, 1)
 		3:
 			_power(k.id, p, at)

@@ -19,7 +19,7 @@ var room_note := ""
 var next_twist := "none"
 var map := {}             # this act's floor plan, see Rooms.make_map
 var heading := Vector2.RIGHT  # which way they were going when they left the last room
-const DITHER := 22.0       # how long you get to pick a door
+const DITHER := 30.0       # how long you get to pick a door
 var wheel_a := 0.0
 var wheel_v := 0.0
 var wheel_state := 0
@@ -262,7 +262,9 @@ func _open_doors() -> void:
 		if e.row >= 0:
 			e.unlocked = true
 			last = last and map.cols[map.at.x + 1][e.row].boss
-	G.show.say("lastdoor" if last else "exit", 3)
+	G.world.stock = G.world.Shop.stock(G.world, round_i)
+	G.show.say("lastdoor" if last else ("shop" if not G.show.shopped or randf() < 0.45 else "exit"), 3)
+	G.show.shopped = true
 	Sfx.play("ding", -2)
 	Sfx.play("roll", -6)
 	G.world.guns_on = false
@@ -271,6 +273,7 @@ func _open_doors() -> void:
 
 func _choosing() -> void:
 	var w = G.world
+	w.Shop.update(w, get_process_delta_time())
 	if st > 0.6:
 		for p in w.players:
 			if not p.alive():
@@ -293,6 +296,7 @@ func _leave_by(e: Dictionary) -> void:
 	_step(map.at.x + 1, e.row)
 	G.show.unsay("exit")
 	G.show.unsay("lastdoor")
+	G.show.unsay("shop")
 	Sfx.play("dash", 0, 0.7)
 	if here().mystery:
 		wheel_state = 0
@@ -313,7 +317,12 @@ func _room_cleared() -> void:
 	G.show.clout += room_bonus
 	room_note = ["Cleared in %d seconds" % int(w.room_t), "The janitor has asked for a transfer", "Several extras are now ex-extras", "Broadcast standards has fainted"].pick_random()
 	G.show.challenge = {}
-	if round_i == 0:  # his catchphrase
+	if w.room.get("boss", "") == "dazz":  # he is saving himself for the speech
+		G.show.unsay("overkill")
+	elif w.room.has("boss"):
+		G.show.unsay("overkill")
+		G.show.say("bossdead", 3)
+	elif round_i == 0:  # his catchphrase
 		G.show.raw_say(G.show.LINES.clear[0], 3)
 	else:
 		G.show.unsay("overkill")
@@ -346,9 +355,10 @@ func _after_clear() -> void:
 
 func _finish(victory: bool) -> void:
 	won = victory
-	new_hi = G.show.clout > G.hi
+	var earned: int = G.show.clout + G.show.spent  # shopping never costs you the record
+	new_hi = earned > G.hi
 	if new_hi:
-		G.hi = G.show.clout
+		G.hi = earned
 		G.save_cfg()
 	G.show.say("win" if victory else "over", 3)
 	Sfx.play("fanfare" if victory else "sad", 0)
@@ -465,7 +475,7 @@ func _process(raw: float) -> void:
 			G.world.update(dt * 0.3)
 			if won and randf() < raw * 6.0:
 				G.fx.boom(G.to_world(Vector2(randf_range(200, 1720), randf_range(200, 900))), randf_range(80, 200), G.party(randi()), randf() < 0.6)
-			if st > 2.0 and _hit("ok"):
+			if st > (6.0 if won else 2.0) and _hit("ok"):
 				if won:
 					won = false
 					round_i += 1
