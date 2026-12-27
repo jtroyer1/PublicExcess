@@ -80,3 +80,7 @@ tests/run.sh demo --round=5 --secs=60 --god                                     
 ## License
 
 MIT. See `LICENSE`.
+
+## Also in this repo
+
+[`two-broke-kings/`](two-broke-kings/README.md): a separate board game, chess crossed with a deck-building card game. Play it in a browser or print it.
