@@ -47,6 +47,10 @@ E['cheer0']=(fade(mixc[int(1*SR):int(4.2*SR)],1.4,.12),-15); E['cheer1']=(fade(m
 E['engine']=(loop(hit(g(SF+'spaceEngineLarge_004.mp3')*.8+g(SF+'thrusterFire_001.mp3')[:len(g(SF+'spaceEngineLarge_004.mp3'))]*.7,2.2,[(20,-40),(50,-6),(110,0),(300,2),(900,3),(2500,2),(7000,-3),(20000,-20)]),3.6),-18)
 E['burn']=(loop(hit(g(SF+'thrusterFire_002.mp3'),2.6,[(20,-40),(90,-6),(300,1),(1200,4),(4000,4),(9000,0),(20000,-18)]),3.6),-17)
 E['scrape']=(loop(hit(g(FS+'gate-3.mp3',.9),1.6,[(20,-40),(250,-6),(700,0),(3000,2),(20000,-20)]),2.4),-20)
+# ---- the live ball: a bite when it gets you, and the crackle that builds up to it
+E['zap0']=(fade(hit(lay((g(OA+'electric-1.mp3',.8,.1,1.0),0,1),(g(OA+'electric-1.mp3',1.7,2.2,3.4),.0,.7),(g(OA+'whip-1.mp3',.6),0,.8),(g(SF+'lowFrequency_explosion_000.mp3',1.6),0,.6)),3.2,PUNCH),.35),-10)
+E['zap1']=(fade(hit(lay((g(OA+'electric-1.mp3',.9,1.4,2.4),0,1),(g(OA+'electric-1.mp3',1.5,3.2,4.4),.0,.7),(g(OA+'whip-1.mp3',.7),0,.8),(g(SF+'lowFrequency_explosion_000.mp3',1.75),0,.6)),3.2,PUNCH),.35),-10)
+E['arc']=(loop(hit(g(OA+'electric-1.mp3',1.1),2.4,[(20,-40),(200,-8),(700,0),(3000,3),(9000,1),(20000,-14)]),2.8,.3),-17)
 os.makedirs(B+'out/fx',exist_ok=True)
 if __name__=='__main__':
     tot=0

@@ -13,7 +13,7 @@
   // name: [recordings, volume, how much the pitch wanders]
   const FX = {
     fire: ['fire', 1.4, .07], attach: ['attach', 1.6, .08], yank: ['yank', 1.4, .06], hitch: ['yank', 1.3, .06], snap: ['snap', 1.5, .06], ram: ['ram', 1.55, .1], wall: ['wall', 1.3, .1], boom: ['boom', 1.25, .09],
-    thump: ['thump', 1.2, .1], roll: ['roll', 1.1, .06], mount: ['mount', 1.1, .04], land: ['land', 1.2, .05], whoosh: ['whoosh', 1.3, .1], ballhit: ['clank', 1.25, .05], bounce: ['thump', 1.1, .1], skid: ['skid', .8, .08], steam: ['steam', .8, .08],
+    thump: ['thump', 1.2, .1], roll: ['roll', 1.1, .06], mount: ['mount', 1.1, .04], land: ['land', 1.2, .05], whoosh: ['whoosh', 1.3, .1], ballhit: ['clank', 1.25, .05], bounce: ['thump', 1.1, .1], zap: ['zap', 1.5, .06], skid: ['skid', .8, .08], steam: ['steam', .8, .08],
   };
 
   class Audio {
@@ -77,6 +77,7 @@
         case 'wall': if (hard > .8) this.any('skid', p, ear, .5, .08, .05); break;
         case 'unseat': this.any('thump', p, ear, 1.1); this.yell(a.j, p, ear, 1.9); if (near > .3) this.dip(1 - .45 * near, .8, .4); break;
         case 'out': this.any('thump', p, ear, 1.2); this.any('ram', p, ear, .5); this.yell(a.j, p, ear, 2); if (near > .3) this.dip(1 - .5 * near, .9, .4); break;
+        case 'zap': if (a.j) this.yell(a.j, p, ear, 1.6); if (near > .3) this.dip(1 - .4 * near, .5, .4); break;
         case 'oof': this.any('thump', p, ear, .9); if (a.j) this.yell(a.j, p, ear, 1.3, 'grunt'); break;
         case 'roll': if (a.j) this.yell(a.j, p, ear, .5, 'grunt'); break;
         case 'dry': this.shot('dry', null, null, .8); break; case 'strain': this.shot('strain', null, null, .6, rand(.9, 1.15)); break; case 'dodge': this.any('whoosh', null, null, .9); break; case 'ui': this.shot('ui', null, null, .7, rand(.96, 1.04)); break;
@@ -87,10 +88,11 @@
     }
     // A sound that keeps going: an engine, a flame, a cable under load.
     hum(k, to, rate = 1) { const q = this.bank[k]; if (!q) return null; const c = this.c, s = c.createBufferSource(), g = c.createGain(); s.buffer = q.b; s.loop = true; [s.loopStart, s.loopEnd] = q.loop; s.playbackRate.value = rate; g.gain.value = 0; s.connect(g); g.connect(to); s.start(0, q.loop[0] + Math.random() * (q.loop[1] - q.loop[0])); return { s, g }; }
-    engine(on, speed, boost, strain) { // your own rocket and cable
-      const e = this.eng ||= {}, t = this.c.currentTime, set = (p, v, k = .08) => p.setTargetAtTime(v, t, k); for (const k of ['engine', 'burn', 'scrape', 'crowd']) e[k] ||= this.hum(k, this.fx); if (!e.engine || !e.burn || !e.scrape || !e.crowd) return; // still unpacking
+    engine(on, speed, boost, strain, zap = 0) { // your own rocket and cable
+      const e = this.eng ||= {}, t = this.c.currentTime, set = (p, v, k = .08) => p.setTargetAtTime(v, t, k); for (const k of ['engine', 'burn', 'scrape', 'crowd', 'arc']) e[k] ||= this.hum(k, this.fx); if (!e.engine || !e.burn || !e.scrape || !e.crowd || !e.arc) return; // still unpacking
       set(e.engine.g.gain, on ? .3 + speed * .22 : 0); set(e.engine.s.playbackRate, .78 + speed * .5 + boost * .12); set(e.burn.g.gain, on ? .06 + speed * .1 + boost * .42 : 0, boost ? .04 : .16); set(e.burn.s.playbackRate, .85 + speed * .25 + boost * .2);
       set(e.scrape.g.gain, on ? strain * .4 : 0, .04); set(e.scrape.s.playbackRate, .8 + speed * .5); set(e.crowd.g.gain, this.crowd || 0, .5);
+      set(e.arc.g.gain, zap ? .25 + (zap / 3) ** 2 * 1.5 : 0, .04); set(e.arc.s.playbackRate, .75 + zap * .3); // the ball's current on its way up your line
     }
     // The nearest rivals' rockets, bending in pitch as they come and go.
     traffic(list, ear, v) {

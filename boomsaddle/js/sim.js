@@ -64,6 +64,8 @@
       else if (a.kind === 'jockey') out.y += a.ref.rocket ? 1.2 : a.ref.state === 'tumble' ? .4 : 1.25;
       return out;
     }
+    // Is there a clean line from here to there? Posts count, unless the hook is meant for that very post.
+    clean(p, y, t) { return !this.arena.strike({ x: p.x, y, z: p.z }, t, t.ref && t.ref.r && !t.ref.p ? [t] : []); }
     alongside(j, side, limit = REACH) { // best thing to hook on one side of a moving rocket
       const r = j.rocket, sx = Math.cos(r.yaw) * (side === 'L' ? 1 : -1), sz = -Math.sin(r.yaw) * (side === 'L' ? 1 : -1), fx = Math.sin(r.yaw), fz = Math.cos(r.yaw), other = j.cab[side === 'L' ? 'R' : 'L'], list = [];
       const test = (x, y, z, bonus, make, ref) => {
@@ -71,16 +73,16 @@
         const an = Math.atan2(f, s); if (an < -.62 || an > 1.22 || (other && other.b.ref && (other.b.ref === ref || this.rival(other.b) === ref))) return; list.push({ x, y, z, d, score: d + Math.abs(an - .32) * 17 + bonus, make, ref });
       };
       for (const h of this.arena.hooks) test(h.x, h.y, h.z, 0, () => ({ kind: 'post', x: h.x, y: h.y, z: h.z }), h);
-      if (this.ball) { const q = this.ball; test(q.p.x, q.p.y, q.p.z, -20, () => ({ kind: 'ball', ref: q }), q); }
+      if (this.ball && !(j.burnt > 0)) { const q = this.ball; test(q.p.x, q.p.y, q.p.z, -20, () => ({ kind: 'ball', ref: q }), q); }
       for (const k of this.jockeys) if (this.foe(j, k) && k.state !== 'out') { const q = k.rocket ? k.rocket.p : k.p; const close = k.rocket && dist2(q, r.p) < 5.5; test(q.x, q.y + (k.rocket && !close ? .3 : 1.2), q.z, k.rocket ? -11 : -4, () => this.snag(k, close), k); }
       for (const q of this.rockets) if (!q.rider && !q.drop) test(q.p.x, q.p.y, q.p.z, 9, () => ({ kind: 'rocket', ref: q }), q);
       for (const q of this.drums) test(q.p.x, q.p.y, q.p.z, 5, () => ({ kind: 'drum', ref: q }), q);
-      list.sort((a, b) => a.score - b.score); for (let i = 0; i < Math.min(5, list.length); i++) if (this.arena.sees(r.p, list[i])) return list[i]; return null;
+      list.sort((a, b) => a.score - b.score); for (let i = 0; i < Math.min(8, list.length); i++) if (this.clean(r.p, r.p.y + .1, list[i])) return list[i]; return null;
     }
     onFootTarget(j, yaw, pitch, cone, limit = FOOT_REACH) { // what the wrist launcher is pointing at
       const dx = Math.sin(yaw), dz = Math.cos(yaw); let best = null, bs = cone;
-      const test = (x, y, z, w, make, ref, dy) => { const ex = x - j.p.x, ez = z - j.p.z, d = Math.hypot(ex, ez); if (d > limit || d < 1.5) return; const a = Math.hypot(angDiff(yaw, Math.atan2(ex, ez)), (dy || 0) * .8) * w * (.55 + d / limit); if (a < bs && this.arena.sees(j.p, { x, z })) { bs = a; best = { x, y, z, d, make, ref }; } };
-      if (this.ball) { const q = this.ball; test(q.p.x, q.p.y, q.p.z, .9, () => ({ kind: 'ball', ref: q }), q); }
+      const test = (x, y, z, w, make, ref, dy) => { const ex = x - j.p.x, ez = z - j.p.z, d = Math.hypot(ex, ez); if (d > limit || d < 1.5) return; const a = Math.hypot(angDiff(yaw, Math.atan2(ex, ez)), (dy || 0) * .8) * w * (.55 + d / limit); if (a < bs && this.clean(j.p, j.p.y + 1.25, { x, y, z, ref })) { bs = a; best = { x, y, z, d, make, ref }; } };
+      if (this.ball && !(j.burnt > 0)) { const q = this.ball; test(q.p.x, q.p.y, q.p.z, .9, () => ({ kind: 'ball', ref: q }), q); }
       for (const k of this.jockeys) if (this.foe(j, k) && k.state !== 'out') { const q = k.rocket ? k.rocket.p : k.p; if (k.rocket) test(q.x, q.y + .2, q.z, .7, () => this.snag(k), k, Math.max(0, pitch - .06)); if (!k.rocket || dist2(q, j.p) < 16) test(q.x, q.y + 1.3, q.z, k.rocket ? 1 : .8, () => this.snag(k, true), k, k.rocket ? Math.max(0, .2 - pitch) : 0); } // to catch the rider: close in, aiming high
       for (const q of this.rockets) if (!q.rider && !q.drop) test(q.p.x, q.p.y + .3, q.p.z, .75, () => ({ kind: 'rocket', ref: q }), q);
       for (const q of this.drums) test(q.p.x, q.p.y, q.p.z, 1.3, () => ({ kind: 'drum', ref: q }), q);
@@ -88,14 +90,16 @@
       return best;
     }
     fire(j, side, tgt, dir) {
-      const foot = side === 'F', a = foot ? { kind: 'jockey', ref: j } : { kind: 'rocket', ref: j.rocket }, c = { id: this.nid++, owner: j, side, a, b: null, tgt, state: 'fly', t: 0, len: 0, wob: 1, pa: vec(), pb: vec(), color: foot ? FOOTC : side === 'L' ? LEFT : RIGHT, cross: new Map(), taut: false, floor: (x, z) => this.arena.ground(x, z) };
+      const foot = side === 'F', a = foot ? { kind: 'jockey', ref: j } : { kind: 'rocket', ref: j.rocket }, c = { id: this.nid++, owner: j, side, a, b: null, tgt, state: 'fly', t: 0, len: 0, wob: 1, pa: vec(), pb: vec(), color: foot ? FOOTC : side === 'L' ? LEFT : RIGHT, cross: new Map(), taut: false, live: 0, floor: (x, z) => this.arena.ground(x, z) };
       this.at(a, c.pa, c); c.b = { kind: 'tip', x: c.pa.x, y: c.pa.y, z: c.pa.z }; c.dir = dir; c.pb = { ...c.pa }; this.cables.push(c); j.cab[side] = c; j.cd[side] = foot ? .45 : .28; this.emit('fire', { j, side, foot }); return c;
     }
-    cut(c, snap) { if (!c) return; const i = this.cables.indexOf(c); if (i >= 0) this.cables.splice(i, 1); for (const k of ['L', 'R', 'F']) if (c.owner.cab[k] === c) c.owner.cab[k] = null; if (snap) this.emit('snap', { p: c.pb, j: c.owner }); }
+    cut(c, snap, at) { if (!c) return; const i = this.cables.indexOf(c); if (i >= 0) this.cables.splice(i, 1); for (const k of ['L', 'R', 'F']) if (c.owner.cab[k] === c) c.owner.cab[k] = null; if (snap) this.emit('snap', { p: at || c.pb, j: c.owner, post: !!at }); }
+    // A line that meets a post, a wall or a crossbar parts there. In flight, the hook just clangs off.
+    parts(c) { const at = this.arena.strike(c.pa, c.pb, [c.a, c.b].filter(e => e.kind === 'post'), c.near ||= new Map()); if (!at) return false; this.cut(c, true, at); return true; }
     hitch(j) { // tie the two things you are holding to each other
       const { L, R } = j.cab; if (!L || !R || L.state !== 'on' || R.state !== 'on') return false;
       const c = { id: this.nid++, owner: j, side: 'W', a: L.b, b: R.b, state: 'on', t: 0, wob: 1, pa: vec(), pb: vec(), color: WIRE, cross: new Map(), life: 14, floor: L.floor };
-      this.at(c.a, c.pa, c); this.at(c.b, c.pb, c); c.len = Math.max(4, dist2(c.pa, c.pb) * .96); this.cut(L); this.cut(R); this.cables.push(c); this.emit('hitch', { j, p: c.pb }); return true;
+      this.at(c.a, c.pa, c); this.at(c.b, c.pb, c); c.len = Math.max(4, this.span(c)); this.cut(L); this.cut(R); this.cables.push(c); this.emit('hitch', { j, p: c.pb }); return true;
     }
 
     // ---- Losing your seat, and losing outright -----------------------------------
@@ -145,6 +149,7 @@
       if (live) this.bump(dt);
       for (let i = this.queue.length - 1; i >= 0; i--) if (this.t > this.queue[i].t) this.supply(this.queue.splice(i, 1)[0].st);
       if (this.mode === 'race') this.race(dt); if (this.ball) this.ballStep(dt); if (this.mode !== 'elimination') for (const j of this.jockeys) this.stranded(j, dt);
+      this.settle();
     }
     supply(st) {
       let at = this.arena.open(4); const need = this.jockeys.find(j => j.state === 'foot' && this.mode !== 'elimination'); if (need) { const p = { x: need.p.x + rand(-4, 4), z: need.p.z + rand(-4, 4) }; this.arena.resolve(p, 3, 1); at = p; }
@@ -161,6 +166,17 @@
       if (c.act) { c.act = false; if (!this.hitch(j)) { const hv = [j.cab.L, j.cab.R].find(q => q && q.state === 'on' && q.b.kind === 'ball'); if (hv && j.boost > .22) { j.boost -= .22; hv.wob = 1; this.heave(j, hv); } const cb = [j.cab.L, j.cab.R].find(q => q && q.state === 'on' && this.rival(q.b)); if (cb && j.boost > .22) { j.boost -= .22; cb.len = Math.max(4, cb.len - 6); cb.wob = 1; this.emit('yank', { j, p: cb.pb }); const v = this.rival(cb.b), q = v.rocket; if (cb.b.kind === 'rocket') q.yaw += .3 * Math.sign(Math.cos(q.yaw) * (r.p.x - q.p.x) - Math.sin(q.yaw) * (r.p.z - q.p.z)); if (q) this.hurt(v, cb.b.kind === 'rocket' ? 40 : 60, j, 'YANKED'); } } }
       j.p = { ...r.p }; j.v = { ...r.v }; j.yaw = r.yaw;
     }
+    // Keeps a rocket out of walls along its whole length: middle, nose and tail.
+    shell(r) {
+      const a = this.arena, p = r.p, fx = Math.sin(r.yaw) * 1.2, fz = Math.cos(r.yaw) * 1.2; let hit = a.resolve(p, .95, p.y);
+      for (const s of [1, -1]) { const x = p.x + fx * s, z = p.z + fz * s, q = { x, z }, h = a.resolve(q, .7, p.y); if (h) { p.x += q.x - x; p.z += q.z - z; hit = hit || h; } } return hit;
+    }
+    // Whatever a cable, a ram or the ball has just done to them, nobody ends the tick inside something solid or under the ground.
+    settle() {
+      const a = this.arena; for (const r of this.rockets) if (!r.drop) { if (this.shell(r)) this.shell(r); r.p.y = Math.max(r.p.y, a.ground(r.p.x, r.p.z) + .7); }
+      for (const j of this.jockeys) if (!j.rocket && j.state !== 'out') { a.resolve(j.p, .55, j.p.y + .8); j.p.y = Math.max(j.p.y, a.ground(j.p.x, j.p.z)); }
+      for (const d of this.drums) a.resolve(d.p, .7, d.p.y); if (this.ball) a.sphere(this.ball.p, BS.BALL.R);
+    }
     fly(r, dt, live) {
       const a = this.arena, j = r.rider, gy = a.ground(r.p.x, r.p.z), hover = j ? 1.05 : .72;
       if (r.drop) { r.v.y -= 20 * dt; r.p.y += r.v.y * dt; if (r.p.y <= gy + hover) { r.p.y = gy + hover; r.v.y = 0; r.drop = false; this.emit('land', { p: r.p }); for (const k of this.jockeys) if (k.state === 'foot' && dist2(k.p, r.p) < 2) this.trip(k, 6, 0); } return; }
@@ -172,12 +188,12 @@
         f += clamp(want - f, -34 * dt, (r.boosting ? 46 : 24) * dt); const k = Math.exp(-dt * (r.air ? .6 : 3.4)); lx *= k; lz *= k;
       } else if (r.wild > 0) { r.wild -= dt; r.thr = .8; r.yaw += r.yr * dt; f += clamp(22 - f, -20 * dt, 20 * dt); lx *= .97; lz *= .97; }
       else { r.thr = 0; const k = Math.exp(-dt * 1.5); f *= k; lx *= k; lz *= k; r.yr *= k; r.yaw += r.yr * dt; }
-      const gx = Math.sin(r.yaw), gz = Math.cos(r.yaw); r.v.x = gx * f + lx; r.v.z = gz * f + lz; const top = flat(r.v); if (top > 60) { r.v.x *= 60 / top; r.v.z *= 60 / top; } r.p.x += r.v.x * dt; r.p.z += r.v.z * dt;
+      const gx = Math.sin(r.yaw), gz = Math.cos(r.yaw); r.v.x = gx * f + lx; r.v.z = gz * f + lz; const top = flat(r.v); if (top > 60) { r.v.x *= 60 / top; r.v.z *= 60 / top; }
+      const vb = { x: r.v.x, z: r.v.z }, n = Math.max(1, Math.ceil(top * dt / .6)); let hit = null; for (let i = 0; i < n && !hit; i++) { r.p.x += r.v.x * dt / n; r.p.z += r.v.z * dt / n; hit = this.shell(r); } // walls and posts, in short steps so speed cannot skip one
       // Height: ride the ground, but fly off the crests.
       const g2 = a.ground(r.p.x, r.p.z), rise = (g2 - gy) / dt; r.v.y -= G * dt; r.p.y += r.v.y * dt; const floor = g2 + hover; r.air = r.p.y > floor + .5;
       if (r.p.y < floor) { if (r.v.y < rise - 13 && j) this.emit('thud', { p: r.p }); r.p.y = floor; r.v.y = Math.max(r.v.y, rise); } else if (r.p.y < floor + .25 && r.v.y < rise) r.v.y = damp(r.v.y, rise, 8, dt);
       const hs = Math.max(flat(r.v), 6); r.pitch = damp(r.pitch, clamp(-Math.atan2(r.v.y, hs), -.7, .7), r.air ? 3 : 9, dt); r.roll = damp(r.roll, clamp(-r.yr * .42 - (r.swing > 0 ? r.lean || 0 : 0), -.85, .85), 8, dt);
-      const vb = { x: r.v.x, z: r.v.z }, hit = a.resolve(r.p, .95, r.p.y); // walls and posts
       if (hit) {
         const vn = -(vb.x * hit.nx + vb.z * hit.nz);
         if (vn > 0) { const e = vn > 14 ? 1.42 : 1.05; r.v.x += hit.nx * vn * e; r.v.z += hit.nz * vn * e; if (flat(r.v) > 3) r.yaw = dampAng(r.yaw, Math.atan2(r.v.x, r.v.z), 30, dt * (vn > 14 ? 3 : 1)); }
@@ -194,8 +210,8 @@
       if (!(j.kick > 0)) for (const r of this.rockets) if (!r.rider && !r.drop && dist2(r.p, j.p) < 2.5 && (r.wild <= 0 || cb?.b.ref === r)) { this.seat(j, r); break; } // walk into an empty rocket to ride it
     }
     drift(j, dt) {
-      j.v.y -= G * dt; j.p.x += j.v.x * dt; j.p.y += j.v.y * dt; j.p.z += j.v.z * dt; const g = this.arena.ground(j.p.x, j.p.z); let land = 0; if (j.p.y < g) { land = -j.v.y; j.p.y = g; j.v.y = 0; }
-      const hit = this.arena.resolve(j.p, .55, j.p.y + .8); if (hit) { const vn = -(j.v.x * hit.nx + j.v.z * hit.nz); if (vn > 0) { j.v.x += hit.nx * vn * 1.4; j.v.z += hit.nz * vn * 1.4; } } return land;
+      j.v.y -= G * dt; j.p.y += j.v.y * dt; const hit = this.arena.slide(j.p, j.v, dt, .55, j.p.y + .8), g = this.arena.ground(j.p.x, j.p.z); let land = 0; if (j.p.y < g) { land = -j.v.y; j.p.y = g; j.v.y = 0; }
+      if (hit) { const vn = -(j.v.x * hit.nx + j.v.z * hit.nz); if (vn > 0) { j.v.x += hit.nx * vn * 1.4; j.v.z += hit.nz * vn * 1.4; } } return land;
     }
     tumble(j, dt) {
       j.tum += dt; const land = this.drift(j, dt); if (land > 5) { j.v.y = land * .42; j.spin.x *= .8; this.emit('thump', { j, p: j.p, v: land }); } const onG = j.p.y <= this.arena.ground(j.p.x, j.p.z) + .05; if (onG) { const k = Math.exp(-dt * 1.7); j.v.x *= k; j.v.z *= k; j.spin.x *= Math.exp(-dt * 2); }
@@ -206,7 +222,7 @@
       if (j.human) j.ctl.fire = false;
     }
     rollDrum(d, dt) {
-      d.v.y -= G * dt; d.p.x += d.v.x * dt; d.p.y += d.v.y * dt; d.p.z += d.v.z * dt; const g = this.arena.ground(d.p.x, d.p.z) + .75; if (d.p.y < g) { d.p.y = g; d.v.y = 0; const k = Math.exp(-dt * .9); d.v.x *= k; d.v.z *= k; } d.a += flat(d.v) * dt; const sp = flat(d.v), hit = this.arena.resolve(d.p, .7, d.p.y);
+      d.v.y -= G * dt; d.p.y += d.v.y * dt; const hit = this.arena.slide(d.p, d.v, dt, .7, d.p.y), g = this.arena.ground(d.p.x, d.p.z) + .75; if (d.p.y < g) { d.p.y = g; d.v.y = 0; const k = Math.exp(-dt * .9); d.v.x *= k; d.v.z *= k; } d.a += flat(d.v) * dt; const sp = flat(d.v);
       if (hit) { const vn = -(d.v.x * hit.nx + d.v.z * hit.nz); if (vn > 0) { d.v.x += hit.nx * vn * 1.5; d.v.z += hit.nz * vn * 1.5; } if (sp > 15) d.fuse = .01; } if (d.fuse) { d.fuse -= dt; if (d.fuse <= 0) this.blow(d); }
     }
     blow(d) { if (d.gone) return; d.gone = true; this.drums.splice(this.drums.indexOf(d), 1); for (const c of [...this.cables]) if (c.a.ref === d || c.b.ref === d) this.cut(c); this.boom(d.p, d.by); }
@@ -220,9 +236,10 @@
         if (q) { const dx = q.x - c.b.x, dy = q.y - c.b.y, dz = q.z - c.b.z, d = Math.hypot(dx, dy, dz); if (d <= sp + .6) return this.grab(c, T.make()); c.b.x += dx / d * sp; c.b.y += dy / d * sp; c.b.z += dz / d * sp; }
         else { let D = c.dir; if (!D) { const r = c.owner.rocket, s = c.side === 'L' ? 1 : -1; D = c.dir = r ? { x: Math.cos(r.yaw) * s * .85 + Math.sin(r.yaw) * .5, y: .04, z: -Math.sin(r.yaw) * s * .85 + Math.cos(r.yaw) * .5 } : { x: 0, y: 0, z: 1 }; }
           c.b.x += D.x * sp; c.b.y += D.y * sp; c.b.z += D.z * sp; const near = foot && this.jockeys.find(k => this.foe(k, c.owner) && k.state !== 'out' && Math.hypot((k.rocket?.p || k.p).x - c.b.x, (k.rocket?.p || k.p).z - c.b.z) < 2.4); if (near) return this.grab(c, { kind: 'jockey', ref: near }); }
-        this.at(c.b, c.pb, c); if (dist2(c.pa, c.pb) > REACH + 6 || c.t > .8) { this.emit('miss', { j: c.owner, side: c.side }); this.cut(c); } return;
+        this.at(c.b, c.pb, c); const hit = this.arena.strike(c.pa, c.pb, T && T.make().kind === 'post' ? [T] : []); if (hit) return this.cut(c, true, hit);
+        if (dist2(c.pa, c.pb) > REACH + 6 || c.t > .8) { this.emit('miss', { j: c.owner, side: c.side }); this.cut(c); } return;
       }
-      this.at(c.b, c.pb, c); const o = c.owner, d = dist2(c.pa, c.pb);
+      this.at(c.b, c.pb, c); if (this.parts(c)) return; const o = c.owner, d = dist2(c.pa, c.pb);
       if (c.life !== undefined) { c.life -= dt; if (c.life <= 0) return this.cut(c, true); const moves = c.a.kind !== 'post' || c.b.kind !== 'post'; if (moves) { c.len = Math.max(c.a.kind === 'ball' || c.b.kind === 'ball' ? 4.6 : 3, c.len - 11 * dt); if (c.taut) for (const e of [c.a, c.b]) { const v = this.rival(e); if (v?.rocket && this.cables.includes(c)) this.hurt(v, 62 * dt, o, 'HITCHED'); } } }
       else if (c.side === 'F') {
         const k = c.b.kind, r = c.b.ref, v = this.rival(c.b); let reel = 0; if (v) reel = v.rocket ? 9 : 24; else if (k === 'rocket') reel = 30; else if (k === 'drum') reel = 12; else if (k === 'ball') reel = 16; else if (c.zip) reel = 30; c.len = Math.max(1.2, Math.min(c.len, d + .5) - reel * dt);
@@ -233,19 +250,23 @@
         if ((k === 'post' && c.zip && d < 3) || (v && !v.rocket && d < 2.6) || (k === 'drum' && d < 3) || (k === 'ball' && d < 5) || c.t > 9) return this.cut(c);
         if (o.state !== 'foot') return this.cut(c);
       } else { // from the saddle
-        const hard = o.ctl.steer ? 4 : 3; c.len = Math.max({ post: 7, ball: 7.5 }[c.b.kind] || 5, c.len - hard * dt); if (c.b.kind === 'jockey' && c.b.ref.state === 'out') return this.cut(c);
+        const hard = (o.ctl.steer ? 4 : 3) + (c.t < .3 ? 3 : 0); c.len = Math.max({ post: 7, ball: 7.5 }[c.b.kind] || 5, c.len - hard * dt); if (c.b.kind === 'jockey' && c.b.ref.state === 'out') return this.cut(c);
         if (c.b.kind === 'rocket' && c.b.ref.rider && !this.foe(o, c.b.ref.rider)) return this.cut(c);
       }
-      if (d > 64) return this.cut(c, true); this.trips(c);
+      if (d > 64) return this.cut(c, true); c.len = Math.max(c.len, d - 2); this.trips(c); // the winch cannot get far ahead of a load that is stuck
     }
+    span(c) { return dist2(this.body(c.a)?.p || c.a, this.body(c.b)?.p || c.b); } // middle to middle, which is what the pull works on
     grab(c, b) {
-      c.b = b; c.state = 'on'; c.t = 0; c.wob = 1; this.at(b, c.pb, c); const d = dist2(c.pa, c.pb); c.len = Math.max(4, d * (b.kind === 'post' ? .97 : 1)); this.emit('attach', { j: c.owner, b, p: c.pb, foot: c.side === 'F' });
+      c.b = b; c.state = 'on'; c.t = 0; c.wob = 1; this.at(b, c.pb, c); if (this.parts(c)) return; c.len = Math.max(4, this.span(c)); // it bites at full stretch and winches in from there, so catching a post never jerks you across the ground
+      this.emit('attach', { j: c.owner, b, p: c.pb, foot: c.side === 'F' });
       const v = this.rival(b); if (v) { const o = c.owner, q = v.rocket; v.lastBy = o; v.lastT = this.t; if (c.side === 'F') { if (q) { const rel = Math.hypot(q.v.x - o.v.x, q.v.z - o.v.z); if (b.kind === 'rocket') q.yr += Math.sign(rand(-1, 1)) * 2.2; this.hurt(v, (34 + rel * 1.35) * (b.kind === 'rocket' ? VIA : 1), o, 'YANKED'); } else { this.trip(v, (o.p.x - v.p.x) * .6, (o.p.z - v.p.z) * .6); } } else if (!q && v.state === 'foot' && v.roll <= 0) this.trip(v, 0, 0); }
     }
     pull(c, dt, first) { // keep both ends within the cable's length; share the tug by weight
       if (c.state !== 'on') return; const A = this.body(c.a), B = this.body(c.b), ax = A ? A.p.x : c.a.x, az = A ? A.p.z : c.a.z, bx = B ? B.p.x : c.b.x, bz = B ? B.p.z : c.b.z, dx = bx - ax, dz = bz - az, d = Math.hypot(dx, dz) || .01; if (first) c.taut = d > c.len - .15; if (d <= c.len) return;
-      const ia = this.im(c.a, c), ib = this.im(c.b, c), w = ia + ib; if (!w) return; const nx = dx / d, nz = dz / d, C = Math.min(d - c.len, 1.5), avx = A ? A.v.x : 0, avz = A ? A.v.z : 0, bvx = B ? B.v.x : 0, bvz = B ? B.v.z : 0, vn = (bvx - avx) * nx + (bvz - avz) * nz;
-      if (A) { A.p.x += nx * C * ia / w; A.p.z += nz * C * ia / w; } if (B) { B.p.x -= nx * C * ib / w; B.p.z -= nz * C * ib / w; } if (vn <= 0) return; const J = vn / w;
+      const ia = this.im(c.a, c), ib = this.im(c.b, c), w = ia + ib; if (!w) return; const nx = dx / d, nz = dz / d, C = Math.min(d - c.len, .35), avx = A ? A.v.x : 0, avz = A ? A.v.z : 0, bvx = B ? B.v.x : 0, bvz = B ? B.v.z : 0, vn = (bvx - avx) * nx + (bvz - avz) * nz;
+      if (A) { A.p.x += nx * C * ia / w; A.p.z += nz * C * ia / w; } if (B) { B.p.x -= nx * C * ib / w; B.p.z -= nz * C * ib / w; }
+      for (const Q of [A, B]) if (Q) { if ('hull' in Q) this.shell(Q); else if (Q.ball) this.arena.sphere(Q.p, BS.BALL.R); else this.arena.resolve(Q.p, .6, Q.p.y); } // never dragged through a wall
+      if (vn <= 0) return; const J = vn / w;
       for (const [Q, a, s, i, O] of [[A, c.a, 1, ia, ib], [B, c.b, -1, ib, ia]]) {
         if (!Q || !i) continue; const before = flat(Q.v); Q.v.x += nx * J * i * s; Q.v.z += nz * J * i * s;
         if (!O && 'swing' in Q) { const now = flat(Q.v); if (now > 4) { const k = lerp(now, before, .985) / now; Q.v.x *= k; Q.v.z *= k; } Q.swing = .12; const right = Math.cos(Q.yaw) * nx * s - Math.sin(Q.yaw) * nz * s; Q.lean = clamp(right * .75, -.75, .75); } // swing round a post, keep the speed
@@ -265,10 +286,10 @@
 
     // ---- Bodies hitting bodies ----------------------------------------------------------
     bump(dt) {
-      const R = this.rockets, ends = r => { const x = Math.sin(r.yaw) * 1.15, z = Math.cos(r.yaw) * 1.15; return [[r.p.x + x, r.p.z + z], [r.p.x - x, r.p.z - z]]; };
+      const R = this.rockets, ends = r => { const x = Math.sin(r.yaw) * 1.15, z = Math.cos(r.yaw) * 1.15; return [[r.p.x + x, r.p.z + z], [r.p.x - x, r.p.z - z], [r.p.x, r.p.z]]; }; // nose, tail and middle
       for (let i = 0; i < R.length; i++) for (let k = i + 1; k < R.length; k++) {
         const a = R[i], b = R[k]; if (Math.abs(a.p.x - b.p.x) > 4.6 || Math.abs(a.p.z - b.p.z) > 4.6 || Math.abs(a.p.y - b.p.y) > 1.7 || a.drop || b.drop) continue; let D = 9, nx, nz;
-        for (const [ax, az] of ends(a)) for (const [bx, bz] of ends(b)) { const x = bx - ax, z = bz - az, d = Math.hypot(x, z) || .01; if (d < D) { D = d; nx = x / d; nz = z / d; } } if (D > 1.7) continue;
+        for (const [ax, az] of ends(a)) for (const [bx, bz] of ends(b)) { const x = bx - ax, z = bz - az, d = Math.hypot(x, z); if (d < D) { D = d; nx = x; nz = z; } } if (D > 1.7) continue; if (D < .05) { nx = b.p.x - a.p.x || .01; nz = b.p.z - a.p.z; } { const m = Math.hypot(nx, nz); nx /= m; nz /= m; }
         const o = (1.7 - D) / 2; a.p.x -= nx * o; a.p.z -= nz * o; b.p.x += nx * o; b.p.z += nz * o; const va = a.v.x * nx + a.v.z * nz, vb = b.v.x * nx + b.v.z * nz, rel = va - vb; if (rel <= 0) continue; const J = rel * .78; a.v.x -= nx * J; a.v.z -= nz * J; b.v.x += nx * J; b.v.z += nz * J; if (rel < 7) continue;
         const pa = Math.max(0, va), pb = Math.max(0, -vb), sum = pa + pb || 1, p = { x: (a.p.x + b.p.x) / 2, y: a.p.y + .4, z: (a.p.z + b.p.z) / 2 }; this.emit('ram', { p, v: rel, a: a.rider, b: b.rider }); const A = a.rider, B = b.rider; // whoever drove into it comes off better
         if (A) this.hurt(A, rel * (.35 + 1.75 * pb / sum), B || b.last, 'RAMMED'); if (B) this.hurt(B, rel * (.35 + 1.75 * pa / sum), A || a.last, 'RAMMED');
@@ -301,9 +322,12 @@
 
   // ---- Everyone else -------------------------------------------------------------------------
   const FEEL = [0, .28, -.28, .6, -.6, 1, -1, 1.5, -1.5, 2.2, -2.2];
-  function route(sim, from, to) { // straight there, or by way of the street corners
-    const a = sim.arena; if (!a.nodes || a.sees(from, to)) return to; let best = to, bd = 1e9; const near = a.nodes.reduce((m, n) => dist2(n, to) < dist2(m, to) ? n : m);
-    for (const n of a.nodes) { const d = dist2(from, n); if (d < 9 || !a.sees(from, n)) continue; const s = d + Math.abs(n.x - near.x) + Math.abs(n.z - near.z) + dist2(near, to); if (s < bd) { bd = s; best = n; } } return best;
+  // Straight there, or the shortest way round by the street corners. Shut gates count as walls.
+  function route(sim, from, to) {
+    const a = sim.arena, N = a.nodes; if (!N || a.sees(from, to)) return to; const L = a.links ||= N.map(p => N.map(q => p !== q && (p.x === q.x || p.z === q.z) && a.sees(p, q) ? dist2(p, q) : 0));
+    const D = N.map(n => a.sees(n, to) ? dist2(n, to) : 1e9); if (Math.min(...D) > 1e8) { const n = N.reduce((m, q) => dist2(q, to) < dist2(m, to) ? q : m); D[N.indexOf(n)] = dist2(n, to); }
+    for (let k = 0, on = true; on && k < N.length; k++) { on = false; for (let i = 0; i < N.length; i++) for (let j = 0; j < N.length; j++) if (L[i][j] && L[i][j] + D[j] < D[i] - .01) { D[i] = L[i][j] + D[j]; on = true; } }
+    let best = to, bs = 1e9; N.forEach((n, i) => { const d = dist2(from, n), s = d + D[i] + (d < 9 ? 500 : 0); if (s < bs && a.sees(from, n)) { bs = s; best = n; } }); return best; // standing on a corner, look to the next one
   }
   function feel(sim, p, yaw, want, look, rad, y) {
     let best = 0, bs = -1e9, ahead = look; for (const o of FEEL) { const a = yaw + o, d = sim.arena.cast(p.x, p.z, Math.sin(a), Math.cos(a), look, rad, y); if (!o) ahead = d; const s = Math.cos(angDiff(a, want)) + Math.min(1, d / look) * 1.9 - Math.abs(o) * .06 - (d < look * .33 ? 1.6 : 0); if (s > bs) { bs = s; best = a; } } return [best, ahead];
@@ -324,7 +348,7 @@
       }
       const k = ai.tgt; if (!k) { goal = { x: 0, z: 0 }; } else { const p = k.rocket ? k.rocket.p : k.p, v = k.rocket ? k.rocket.v : k.v, d = dist2(r.p, p), lead = clamp(d / Math.max(sp, 14), 0, 1.3) * (.4 + sk * .6), side = k.rocket && d < 30 ? 5.5 * Math.sign(ai.lane || 1) : 0; goal = { x: p.x + v.x * lead + Math.cos(r.yaw) * side, z: p.z + v.z * lead - Math.sin(r.yaw) * side }; }
     }
-    const to = race ? goal : route(sim, r.p, goal), want = Math.atan2(to.x - r.p.x, to.z - r.p.z), [dir, ahead] = feel(sim, r.p, r.yaw, want, clamp(sp * 1.15, 16, 44), 1.7, r.p.y), diff = angDiff(r.yaw, dir), off = angDiff(r.yaw, want);
+    const to = route(sim, r.p, goal), want = Math.atan2(to.x - r.p.x, to.z - r.p.z), [dir, ahead] = feel(sim, r.p, r.yaw, want, clamp(sp * 1.15, 16, 44), 1.7, r.p.y), diff = angDiff(r.yaw, dir), off = angDiff(r.yaw, want);
     c.steer = clamp(-diff * 2.6, -1, 1); c.thr = ahead < sp * .55 || (ai.slow && sim.ball) ? -1 : Math.abs(off) > 1.1 ? -.3 : 1; c.boost = Math.abs(off) < .22 && ahead > 38 && j.boost > (ai.go ? .05 : .55) && Math.random() < .3 + sk && !(sim.ball && ai.slow); ai.go = c.boost;
     if (sim.ball && !ai.side) sim.lasso(j, sk);
     if (!ai.side && Math.random() < .25 + sk * .5) { // reach for a cable: corners first, then rivals
@@ -341,8 +365,8 @@
     else { const w = goal ? Math.atan2(goal.x - j.p.x, goal.z - j.p.z) : Math.atan2(-j.p.x, -j.p.z), [d] = feel(sim, j.p, w, w, 9, .7, j.p.y + .8); mx = Math.sin(d); mz = Math.cos(d); if (!goal) { mx *= .4; mz *= .4; } }
     c.mx = mx; c.mz = mz; const cb = j.cab.F; if (cb) { if (cb.state === 'on' && cb.b.kind === 'post') cb.t > .2 && (c.act = true); return; } if (!j.ammo || j.cd.F > 0 || (ai.shot = (ai.shot ?? rand(.4, 1.2)) - .1) > 0) return;
     const shoot = T => { j.aim = Math.atan2(T.x - j.p.x, T.z - j.p.z); j.aimP = .03; c.tgt = Math.random() < .35 + sk * .6 ? T : null; if (!c.tgt) j.aim += rand(-.25, .25); c.fire = true; ai.shot = rand(.5, 1.7 - sk * .6); };
-    if (best && bs > 9 && bs < 40 && best.wild <= 0 && !best.drop && sim.arena.sees(j.p, best.p)) return shoot({ x: best.p.x, y: best.p.y, z: best.p.z, make: () => ({ kind: 'rocket', ref: best }), ref: best });
-    const prey = sim.jockeys.filter(k => sim.foe(j, k) && k.state === 'ride' && dist2(k.rocket.p, j.p) < 27 && sim.arena.sees(j.p, k.rocket.p)).sort((a, b) => dist2(a.rocket.p, j.p) - dist2(b.rocket.p, j.p))[0]; const high = Math.random() < .15; if (prey && !(prey.human && Math.random() > .3 + sk * .5)) shoot({ x: prey.rocket.p.x, y: prey.rocket.p.y + 1, z: prey.rocket.p.z, make: () => sim.snag(prey, high), ref: prey });
+    if (best && bs > 9 && bs < 40 && best.wild <= 0 && !best.drop && sim.clean(j.p, j.p.y + 1.25, best.p)) return shoot({ x: best.p.x, y: best.p.y, z: best.p.z, make: () => ({ kind: 'rocket', ref: best }), ref: best });
+    const prey = sim.jockeys.filter(k => sim.foe(j, k) && k.state === 'ride' && dist2(k.rocket.p, j.p) < 27 && sim.clean(j.p, j.p.y + 1.25, k.rocket.p)).sort((a, b) => dist2(a.rocket.p, j.p) - dist2(b.rocket.p, j.p))[0]; const high = Math.random() < .15; if (prey && !(prey.human && Math.random() > .3 + sk * .5)) shoot({ x: prey.rocket.p.x, y: prey.rocket.p.y + 1, z: prey.rocket.p.z, make: () => sim.snag(prey, high), ref: prey });
   }
   BS.Sim = Sim; BS.FULL = FULL; BS.CABLE = { LEFT, RIGHT, FOOTC, WIRE };
 })();

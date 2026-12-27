@@ -262,12 +262,13 @@
     ropes(cables, t) {
       let n = 0, hn = 0; const A = new T.Vector3(), B = new T.Vector3(), D = new T.Vector3(), UP = new T.Vector3(0, 1, 0);
       for (const c of cables) {
-        const a = c.pa, b = c.pb, len = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z), slack = BS.clamp((c.len - len) * .35, 0, 2.2), k = len > 6 ? 8 : 4, wob = c.wob > 0 ? c.wob : 0;
-        C.set(c.color); A.set(a.x, a.y, a.z);
+        const a = c.pa, b = c.pb, len = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z), slack = BS.clamp((c.len - len) * .35, 0, 2.2), hot = c.live || 0, k = hot ? 20 : len > 6 ? 8 : 4, wob = c.wob > 0 ? c.wob : 0, back = !!c.b.ref?.ball; // hot: how far current has crept up the line from the ball
+        A.set(a.x, a.y, a.z);
         for (let i = 1; i <= k; i++) {
           const u = i / k, arc = Math.sin(u * Math.PI);
           B.set(a.x + (b.x - a.x) * u, Math.max(.1 + c.floor(a.x + (b.x - a.x) * u, a.z + (b.z - a.z) * u), a.y + (b.y - a.y) * u - arc * slack + arc * Math.sin(t * 60 + u * 9) * wob * .5), a.z + (b.z - a.z) * u);
-          D.subVectors(B, A); const l = D.length() || .001; Q.setFromUnitVectors(UP, D.multiplyScalar(1 / l)); M.compose(A, Q, S.set(.085, l * 1.02, .085));
+          const lit = hot && (back ? 1 - u : u) < hot; if (lit) { const z = .5 * arc; B.x += (Math.random() - .5) * z; B.y += (Math.random() - .3) * z; B.z += (Math.random() - .5) * z; } C.set(lit ? Math.random() < .5 ? '#f2fbff' : '#7fd0ff' : c.color); const w = lit ? .13 + Math.random() * .16 : .085;
+          D.subVectors(B, A); const l = D.length() || .001; Q.setFromUnitVectors(UP, D.multiplyScalar(1 / l)); M.compose(A, Q, S.set(w, l * 1.02, w));
           if (n < 900) { this.rope.setMatrixAt(n, M); this.rope.setColorAt(n++, C); } A.copy(B);
         }
         if (hn < 120) { M.compose(A, Q, S.set(1, -1, 1).multiplyScalar(1.2)); this.hooks.setMatrixAt(hn, M); this.hooks.setColorAt(hn++, C.set('#fff')); }

@@ -34,11 +34,14 @@ Gamepad: LB/RB cables and hooks, triggers for speed, A yank or dive, X boost, ri
   yourself aboard, or a post to leave a trip wire. Get run over, blown up or dragged too far on foot and you are out.
 - **Cables bite into the rocket**, not the rider: you drag the machine about and shake them loose. Point blank, or aiming high
   on foot, they catch the rider instead, which is worth twice the tug.
+- **Posts and walls cut lines.** So does a crossbar.
 - Rockets soak up several hard knocks. An empty one smokes, then burns, then blows; one with a rider on never does.
 - After a couple of minutes it is sudden death: lose your seat and you are out.
 - **Race** is four laps of Neon Block. Being flattened only costs you time.
 - **Ball** is five a side at the drive-in, Cobalt against Sulphur. Ram the iron wrecking ball, or hook it and tow it, into the other
-  team's goal. First to five, or most goals in three minutes; level scores go to a golden goal. Nobody is ever out, team-mates
+  team's goal. The ball is live: current creeps up any line hooked to it, and after three seconds it shocks whoever is holding,
+  takes half their grip and burns the line off. Every rider has their own clock. Tie the ball to a rival and the shock is theirs.
+  First to five, or most goals in three minutes; level scores go to a golden goal. Nobody is ever out, team-mates
   cannot hurt each other, and a stolen rocket turns your team's colour.
 
 | Arena | Riders | |
@@ -67,5 +70,6 @@ Gamepad: LB/RB cables and hooks, triggers for speed, A yank or dive, X boost, ri
 ```
 node tests/soak.js 3     # bots play whole matches with no graphics
 node tests/soak.js 8 ball  # just one arena or mode
+node tests/physics.js 3  # referees bot matches: lines through posts, bodies in walls, anything that jumps
 node tests/play.js       # real keys and mouse check every cable trick (needs Playwright); add main or ball for one half
 ```

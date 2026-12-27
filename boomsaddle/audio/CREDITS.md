@@ -14,7 +14,7 @@ are connected with Boomsaddle or endorse it.
 ## Effects (all CC0 1.0)
 
 - Impacts, thrusters, engines and explosions: [Kenney](https://kenney.nl), Impact Sounds and Sci-Fi Sounds
-- Whip, chains, clangs, slams, steam, whistle, thunder, siren, crowd and applause: CC0 recordings from
+- Whip, chains, electricity, clangs, slams, steam, whistle, thunder, siren, crowd and applause: CC0 recordings from
   [OpenGameArt](https://opengameart.org)
 - From [Freesound](https://freesound.org): tyres by waveplay, gates by celadon_noise, lighter by Kodack, firework by kingsrow
 - Gathered by the npm package `game-sound-effects`

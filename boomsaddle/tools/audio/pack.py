@@ -8,7 +8,7 @@ if 'fx' in sys.argv:
     o={}; sz=0
     for f in sorted(glob.glob(B+'out/fx/*.wav')):
         k=os.path.basename(f)[:-4]; st=k in ('win','lose'); a=[0,0]
-        if k in ('engine','burn','scrape','crowd'):
+        if k in ('engine','burn','scrape','crowd','arc'):
             x=load(f); p=int(PAD*SR); g=B+'out/_loop.wav'; save(g,np.concatenate([x[-p:],x,x[:p]])); a=[round(PAD,4),round(PAD+len(x)/SR,4)]; f=g
         d=mp3(f,112 if st else 80,2 if st else 1); sz+=len(d); o[k]=[b64(d)]+a
     open(OUT+'/fx.js','w').write('// Effects and voices. Sources and licences: audio/CREDITS.md\nBS.fxData='+json.dumps(o,separators=(',',':'))+';\n'); print('fx',len(o),'sounds',sz//1024,'KB')

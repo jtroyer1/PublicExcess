@@ -3,10 +3,10 @@
 // Ram the ball, or hook it and tow it. Nobody is ever out; losing your seat only costs you time.
 (() => {
   const { clamp, rand, dist2, angDiff } = BS, flat = v => Math.hypot(v.x, v.z);
-  const R = 2.7, MOUTH = 13, BAR = 9.5, TARGET = 5, LIMIT = 180, CAP = 56, G = 27;
+  const R = 2.7, MOUTH = 13, BAR = 9.5, TARGET = 5, LIMIT = 180, CAP = 56, G = 27, ROOF = .3, SHOCK = 3;
   // Team 0 defends the goal at -x and attacks +x. c and d are the paint, text is for lettering.
   BS.TEAMS = [{ name: 'Cobalt', c: '#2f78c4', d: '#c9cfd2', text: '#8fc0ea' }, { name: 'Sulphur', c: '#f0b81e', d: '#2a2624', text: '#f0c63c' }];
-  BS.BALL = { R, MOUTH, BAR, TARGET };
+  BS.BALL = { R, MOUTH, BAR, TARGET, ROOF, SHOCK };
   BS.kitOut = (st, t) => ({ ...st, a: BS.TEAMS[t].c, b: BS.TEAMS[t].d, kit: t });
   const SPOTS = [[-52, 0], [-36, -16], [-36, 16], [-62, -32], [-82, 6]], way = t => t === 0 ? 1 : -1;
 
@@ -14,7 +14,7 @@
     setupBall() { this.score = [0, 0]; this.golden = false; this.limit = LIMIT; this.ball = { ball: true, id: this.nid++, p: { x: 0, y: R, z: 0 }, v: { x: 0, y: 0, z: 0 } }; for (const j of this.jockeys) j.goals = 0; this.kickoff(3.2); },
     kickoff(count) {
       for (const c of [...this.cables]) this.cut(c); this.rockets.length = 0; this.queue.length = 0; this.drums.length = 0; for (const [x, z] of this.arena.drumAt) this.addDrum(x, z);
-      Object.assign(this.ball, { p: { x: 0, y: R, z: 0 }, v: { x: 0, y: 0, z: 0 }, last: null, touch: [null, null], idle: 0, quiet: 0 }); const n = [0, 0];
+      Object.assign(this.ball, { p: { x: 0, y: R, z: 0 }, v: { x: 0, y: 0, z: 0 }, last: null, touch: [null, null], idle: 0, quiet: 0 }); for (const j of this.jockeys) j.zap = j.burnt = 0; const n = [0, 0];
       for (const j of this.jockeys) {
         const [x, z] = SPOTS[n[j.team]++], s = way(j.team), r = this.addRocket(x * s, z * s, s * Math.PI / 2, j.st); this.arena.resolve(r.p, 4, 1);
         Object.assign(j, { rocket: null, grip: 100, boost: 1, ammo: 3, dragT: 0, struggle: 0, roll: 0, was: { L: true, R: true } }); Object.assign(j.ai, { tgt: null, tt: 0, side: null, fired: false, hold: 0, job: null }); this.seat(j, r, true);
@@ -25,14 +25,41 @@
     heave(j, c) { // an aimed shot: throws the ball the way your nose points and kills most of its swing
       const v = this.ball.v, x = Math.sin(j.rocket.yaw), z = Math.cos(j.rocket.yaw), f = v.x * x + v.z * z, k = .25; v.x = v.x * k + x * (f * (1 - k) + 17); v.z = v.z * k + z * (f * (1 - k) + 17); v.y += 3; this.touch(j); this.emit('heave', { j, p: c.pb });
     },
+    // The ball against everything solid: posts, crossbars, signs, car roofs, the fence and the netting on top of the goals.
+    knock() {
+      const b = this.ball, p = b.p, v = b.v, hits = this.arena.sphere(p, R);
+      for (const g of this.arena.goals) { const u = (p.x - g.x) * g.side; if (u < 0 || Math.abs(p.z) > MOUTH + 1.4) continue; const k = Math.hypot(1, ROOF), side = p.y > BAR + .6 + u * ROOF ? 1 : -1, d = (p.y - BAR - .6 - u * ROOF) / k * side; if (d >= R) continue; const n = { nx: -g.side * ROOF / k * side, ny: side / k, nz: 0, net: true }; p.x += n.nx * (R - d); p.y += n.ny * (R - d); hits.push(n); }
+      for (const h of hits) {
+        const vn = -(v.x * h.nx + v.y * h.ny + v.z * h.nz); if (vn <= 0) continue; const e = vn < 2.5 ? 1 : h.net ? 1.3 : 1.68; v.x += h.nx * vn * e; v.y += h.ny * vn * e; v.z += h.nz * vn * e;
+        if (vn > 8 && !h.net) { const at = { x: p.x - h.nx * R, y: p.y - h.ny * R, z: p.z - h.nz * R }; this.emit('ballhit', { p: at, v: vn }); if (h.o?.bar) this.emit('bar', { p: at, j: b.last }); }
+      }
+    },
+    // The ball is live. Current creeps up any line hooked to it; hang on for SHOCK seconds and it reaches you.
+    // Every rider has their own clock, whichever side they are on. It runs down slowly, so tapping off and on does not dodge it.
+    current(dt) {
+      const b = this.ball, on = c => c.state === 'on' && (c.a.ref === b || c.b.ref === b);
+      for (const j of this.jockeys) {
+        j.burnt = Math.max(0, (j.burnt || 0) - dt); const mine = [j.cab.L, j.cab.R, j.cab.F].filter(c => c && on(c));
+        if (!mine.length || this.phase !== 'play') { j.zap = Math.max(0, (j.zap || 0) - dt * .8); continue; }
+        j.zap = (j.zap || 0) + dt; for (const c of mine) c.live = Math.min(1, j.zap / SHOCK); if (j.zap >= SHOCK) this.shock(j, null);
+      }
+      for (const c of [...this.cables]) if (c.side === 'W' && on(c) && this.phase === 'play') { // tied to something: it burns through, and shocks any rival on the far end
+        c.live = Math.min(1, (c.live || 0) + dt / SHOCK); if (c.live < 1) continue; const v = this.rival(c.a) || this.rival(c.b); if (v && this.foe(v, c.owner)) this.shock(v, c.owner); this.cut(c, true);
+      }
+    },
+    shock(j, by) {
+      const b = this.ball, r = j.rocket; for (const k of ['L', 'R', 'F']) { const c = j.cab[k]; if (c && (c.a.ref === b || c.b.ref === b)) this.cut(c); j.cd[k] = Math.max(j.cd[k], .9); }
+      j.zap = 0; j.burnt = 2; j.ai.side = null; this.emit('shock', { j, by, p: r ? r.p : j.p, q: b.p });
+      if (!r) { this.trip(j, rand(-5, 5), rand(-5, 5)); return; }
+      j.boost = 0; r.v.x *= .5; r.v.z *= .5; r.yr += rand(-1, 1) * 3; j.grip -= 50; j.hurtT = 0; if (by) { j.lastBy = by; j.lastT = this.t; } if (j.grip <= 0) this.unseat(j, by, 'SHOCKED'); // half your grip, however tough you are
+    },
     ballStep(dt) {
       if (this.phase === 'goal' && (this.goalT -= dt) <= 0) { if (this.golden || Math.max(...this.score) >= TARGET) return this.fullTime(); this.kickoff(2.2); }
       if (this.phase === 'count' || this.phase === 'over') return;
       if (this.phase === 'play' && this.clock >= this.limit && !this.golden) { if (this.score[0] !== this.score[1]) return this.fullTime(); this.golden = true; this.emit('overtime', {}); }
-      const a = this.arena, b = this.ball, p = b.p, v = b.v; v.y -= G * dt; p.x += v.x * dt; p.y += v.y * dt; p.z += v.z * dt; const floor = a.ground(p.x, p.z) + R;
+      const a = this.arena, b = this.ball, p = b.p, v = b.v; v.y -= G * dt; const fast = Math.hypot(v.x, v.y, v.z), n = Math.max(1, Math.ceil(fast * dt / .7)); for (let i = 0; i < n; i++) { p.x += v.x * dt / n; p.y += v.y * dt / n; p.z += v.z * dt / n; this.knock(); } const floor = a.ground(p.x, p.z) + R;
       if (p.y < floor) { p.y = floor; if (v.y < -5) this.emit('bounce', { p, v: -v.y }); v.y = v.y < -3 ? -v.y * .5 : 0; const k = Math.exp(-dt * .3); v.x *= k; v.z *= k; }
       const sp = flat(v); if (sp > CAP) { v.x *= CAP / sp; v.z *= CAP / sp; }
-      const hit = a.resolve(p, R, p.y - 1.5); if (hit) { const vn = -(v.x * hit.nx + v.z * hit.nz); if (vn > 0) { v.x += hit.nx * vn * 1.68; v.z += hit.nz * vn * 1.68; if (vn > 8) this.emit('ballhit', { p: { x: p.x - hit.nx * R, y: p.y, z: p.z - hit.nz * R }, v: vn }); } }
       for (const r of this.rockets) {
         if (r.drop || Math.abs(r.p.y - p.y) > R + .7 || Math.abs(r.p.x - p.x) > 6 || Math.abs(r.p.z - p.z) > 6) continue; const ex = Math.sin(r.yaw) * 1.15, ez = Math.cos(r.yaw) * 1.15; let D = 99, nx = 0, nz = 0;
         for (const s of [1, -1]) { const x = p.x - r.p.x - ex * s, z = p.z - r.p.z - ez * s, d = Math.hypot(x, z) || .01; if (d < D) { D = d; nx = x / d; nz = z / d; } } if (D > R + .8) continue;
@@ -43,11 +70,11 @@
       }
       for (const j of this.jockeys) if (!j.rocket && j.state !== 'out' && p.y - j.p.y < R + 1.6) { const x = j.p.x - p.x, z = j.p.z - p.z, d = Math.hypot(x, z) || .01; if (d > R + .5) continue; j.p.x = p.x + x / d * (R + .5); j.p.z = p.z + z / d * (R + .5); if (sp > 7 && j.roll <= 0) this.trip(j, v.x * .5, v.z * .5); }
       for (const d of [...this.drums]) if (dist2(d.p, p) < R + .7 && p.y - d.p.y < R + 1) { if (sp > 6) { d.by = b.last; this.blow(d); } else { d.v.x += (d.p.x - p.x) * 3; d.v.z += (d.p.z - p.z) * 3; } }
-      let held = false; for (const c of this.cables) if (c.state === 'on' && (c.b.ref === b || c.a.ref === b)) { held = true; if (c.taut && c.side !== 'W') this.touch(c.owner); }
-      if (this.phase !== 'play') return;
+      this.current(dt); let held = false; for (const c of this.cables) if (c.state === 'on' && (c.b.ref === b || c.a.ref === b)) { held = true; if (c.taut && c.side !== 'W') this.touch(c.owner); }
+      if (flat(v) > CAP) { const k = CAP / flat(v); v.x *= k; v.z *= k; } if (this.phase !== 'play') return;
       // The crowd throws it back if it dies against the fence or everybody forgets about it.
       const edge = Math.abs(p.x) > a.hx - 9 || Math.abs(p.z) > a.hz - 9; b.quiet += dt; b.idle = !held && sp < 5 ? b.idle + dt * (edge ? 1 : .4) : 0;
-      if (b.idle > 3.5 || b.quiet > 13) { for (const c of [...this.cables]) if (c.b.ref === b || c.a.ref === b) this.cut(c, true); const d = Math.hypot(p.x, p.z) || 1; v.x = -p.x / d * 27; v.z = -p.z / d * 27; v.y = 13; b.idle = b.quiet = 0; b.last = null; b.touch = [null, null]; this.emit('thrown', { p }); }
+      if (b.idle > 3.5 || b.quiet > 13) { for (const c of [...this.cables]) if (c.b.ref === b || c.a.ref === b) this.cut(c, true); const d = Math.hypot(p.x, p.z) || 1; const up = p.y > BAR; v.x = -p.x / d * (up ? 9 : 27); v.z = -p.z / d * (up ? 9 : 27); v.y = up ? 24 : 13; b.idle = b.quiet = 0; b.last = null; b.touch = [null, null]; this.emit('thrown', { p }); }
       for (const g of a.goals) if ((p.x - g.x) * g.side > .8 && Math.abs(p.z) < MOUTH && p.y < BAR) return this.goal(1 - g.team, g);
     },
     goal(team, g) {
@@ -72,8 +99,8 @@
       const side = Math.sign((r.p.x - bx) * -uz + (r.p.z - bz) * ux) || 1; return { x: clamp(bx - ux * 21 - uz * side * 9, -a.hx + 8, a.hx - 8), z: clamp(bz - uz * 21 + ux * side * 9, -a.hz + 8, a.hz - 8) }; // go round behind it
     },
     lasso(j, sk) { // throw a cable on the ball when already pointing the right way
-      const ai = j.ai, r = j.rocket, b = this.ball, s = way(j.team); if (ai.job === 'rough' || Math.random() > .12 + sk * .4) return; const d = dist2(r.p, b.p); if (d > 24 || Math.cos(angDiff(r.yaw, Math.atan2(96 * s - r.p.x, -r.p.z))) < .45 || (96 - b.p.x * s) < 22) return;
-      for (const q of ['L', 'R']) { const T = this.alongside(j, q, 26); if (T && T.ref === b) { ai.side = q; ai.hold = 4; ai.fired = false; return; } }
+      const ai = j.ai, r = j.rocket, b = this.ball, s = way(j.team); if (ai.job === 'rough' || j.burnt > 0 || j.zap > 1.3 || Math.random() > .12 + sk * .4) return; const d = dist2(r.p, b.p); if (d > 24 || Math.cos(angDiff(r.yaw, Math.atan2(96 * s - r.p.x, -r.p.z))) < .45 || (96 - b.p.x * s) < 22) return;
+      for (const q of ['L', 'R']) { const T = this.alongside(j, q, 26); if (T && T.ref === b) { ai.side = q; ai.hold = rand(1.5 + sk * .6, 3.35 - sk * .4) - (j.zap || 0); ai.fired = false; return; } }
     },
     towing(j) { // let go once it is running for the goal mouth by itself
       const b = this.ball, s = way(j.team), run = b.v.x * s, left = 96 - b.p.x * s; if (left < 12 || (run > 12 && left < 34 && Math.abs(b.p.z + b.v.z * left / run) < MOUTH - 3)) j.ai.hold = 0;

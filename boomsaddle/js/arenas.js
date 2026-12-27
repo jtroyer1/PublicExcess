@@ -11,8 +11,10 @@
     }
     ground() { return 0; }
     r(a, b) { return a + this.rnd() * (b - a); }
-    circle(x, z, r, top = 9, hook = true, y) { const o = { x, z, r, top: this.ground(x, z) + top, hook }; this.circles.push(o); if (hook) this.hooks.push({ x, z, y: y ?? this.ground(x, z) + 2.2, r }); return o; }
-    box(x, z, hx, hz, rot = 0, top = 30) { this.boxes.push({ x, z, hx, hz, c: Math.cos(rot), s: Math.sin(rot), top, rad: Math.hypot(hx, hz) }); }
+    // core is how close a cable's line has to come to a post before it parts: the drawn thickness, where that is less than the collider.
+    circle(x, z, r, top = 9, hook = true, y, core = r * .9) { const o = { x, z, r, top: this.ground(x, z) + top, hook, core }; this.circles.push(o); if (hook) this.hooks.push({ x, z, y: y ?? this.ground(x, z) + 2.2, r }); return o; }
+    // low is for things hung in the air, like a crossbar; everything else goes down into the ground.
+    box(x, z, hx, hz, rot = 0, top = 30, low = -99) { const o = { x, z, hx, hz, c: Math.cos(rot), s: Math.sin(rot), top, low, rad: Math.hypot(hx, hz) }; this.boxes.push(o); return o; }
     // Turns world x,z into a box's own axes and back.
     static local(o, x, z) { const dx = x - o.x, dz = z - o.z; return [dx * o.c - dz * o.s, dx * o.s + dz * o.c]; }
     static world(o, u, v) { return [u * o.c + v * o.s, -u * o.s + v * o.c]; }
@@ -24,7 +26,7 @@
       else { if (p.x > this.hx - rad) push(-1, 0, p.x - this.hx + rad); if (p.x < rad - this.hx) push(1, 0, rad - this.hx - p.x); if (p.z > this.hz - rad) push(0, -1, p.z - this.hz + rad); if (p.z < rad - this.hz) push(0, 1, rad - this.hz - p.z); }
       for (const c of this.circles) { const dx = p.x - c.x, dz = p.z - c.z, m = c.r + rad; if (Math.abs(dx) < m && Math.abs(dz) < m && y < c.top) { const d = Math.hypot(dx, dz) || .01; if (d < m) push(dx / d, dz / d, m - d); } }
       for (const o of this.boxes) {
-        if (y > o.top || Math.abs(p.x - o.x) > o.rad + rad || Math.abs(p.z - o.z) > o.rad + rad) continue;
+        if (y > o.top || y < o.low - 1 || Math.abs(p.x - o.x) > o.rad + rad || Math.abs(p.z - o.z) > o.rad + rad) continue;
         const [u, v] = Arena.local(o, p.x, p.z), cu = BS.clamp(u, -o.hx, o.hx), cv = BS.clamp(v, -o.hz, o.hz); let du = u - cu, dv = v - cv, d = Math.hypot(du, dv);
         if (d > rad) continue;
         if (d > .0001) { const [nx, nz] = Arena.world(o, du / d, dv / d); push(nx, nz, rad - d); }
@@ -44,7 +46,7 @@
         const l = Math.abs(ox * dz - oz * dx), m = c.r + rad; if (l < m) t = Math.min(t, Math.max(0, f - Math.sqrt(m * m - l * l)));
       }
       for (const o of this.boxes) {
-        if (y > o.top) continue; const ex = o.x - x, ez = o.z - z; if (ex * ex + ez * ez > (t + o.rad + rad) ** 2) continue;
+        if (y > o.top || y < o.low - 1) continue; const ex = o.x - x, ez = o.z - z; if (ex * ex + ez * ez > (t + o.rad + rad) ** 2) continue;
         const [u, v] = Arena.local(o, x, z), du = dx * o.c - dz * o.s, dv = dx * o.s + dz * o.c; let a = 0, b = t;
         for (const [p, d, h] of [[u, du, o.hx + rad], [v, dv, o.hz + rad]]) { if (Math.abs(d) < 1e-6) { if (Math.abs(p) > h) b = -1; } else { let q = (-h - p) / d, w = (h - p) / d; if (q > w) [q, w] = [w, q]; a = Math.max(a, q); b = Math.min(b, w); } }
         if (a <= b) t = Math.min(t, a);
@@ -52,6 +54,35 @@
       return Math.max(0, t);
     }
     sees(a, b) { const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz) || .01; return this.cast(a.x, a.z, dx / d, dz / d, d, 0, this.ground(a.x, a.z) + 1.4, false) > d - .6; }
+    // Moves a body and stops it at the first solid thing, however fast it is going. Returns the hit normal, or null.
+    slide(p, v, dt, rad, y) { const n = Math.max(1, Math.ceil(Math.hypot(v.x, v.z) * dt / (rad * .8))); for (let i = 0; i < n; i++) { p.x += v.x * dt / n; p.z += v.z * dt / n; const hit = this.resolve(p, rad, y); if (hit) return hit; } return null; }
+    // The same for a big ball, in three dimensions: it can bounce off a crossbar, a car roof or the top of a post.
+    sphere(p, R) {
+      const out = [], push = (dx, dy, dz, o) => { const d = Math.hypot(dx, dy, dz); if (d >= R || d < .001) return; const n = { nx: dx / d, ny: dy / d, nz: dz / d, o }; p.x += n.nx * (R - d); p.y += n.ny * (R - d); p.z += n.nz * (R - d); out.push(n); };
+      for (const c of this.circles) { const dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz) || .01, k = Math.min(1, c.r / d), y = Math.min(p.y, c.top); if (d > c.r + R) continue; if (k === 1 && y === p.y) push(dx / d * .01, 0, dz / d * .01, c); else push(dx * (1 - k), p.y - y, dz * (1 - k), c); }
+      for (const o of this.boxes) {
+        if (Math.abs(p.x - o.x) > o.rad + R || Math.abs(p.z - o.z) > o.rad + R) continue; const [u, v] = Arena.local(o, p.x, p.z), cu = BS.clamp(u, -o.hx, o.hx), cv = BS.clamp(v, -o.hz, o.hz), y = BS.clamp(p.y, o.low, o.top); let du = u - cu, dv = v - cv;
+        if (!du && !dv && y === p.y) { const eu = o.hx - Math.abs(u), ev = o.hz - Math.abs(v); if (eu < ev) du = (Math.sign(u) || 1) * .01; else dv = (Math.sign(v) || 1) * .01; } const [dx, dz] = Arena.world(o, du, dv); push(dx, p.y - y, dz, o);
+      }
+      const w = this.edge(p, R); if (w) out.push({ nx: w.nx, ny: 0, nz: w.nz, o: null }); return out;
+    }
+    edge(p, rad) { const x = p.x, z = p.z; if (this.round) { const d = Math.hypot(x, z), m = this.round - rad; if (d > m) { p.x *= m / d; p.z *= m / d; } } else { p.x = BS.clamp(x, rad - this.hx, this.hx - rad); p.z = BS.clamp(z, rad - this.hz, this.hz - rad); } const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz); return d > 1e-6 ? { nx: dx / d, nz: dz / d } : null; }
+    // Where a cable from a to b first touches something solid, or null. A post it is tied to does not count.
+    // near remembers which side of the line each post was on, so a line swept fast cannot step over one.
+    strike(a, b, tied, near) {
+      const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, L2 = dx * dx + dz * dz; if (L2 < 1) return null; const L = Math.sqrt(L2); let best = 2;
+      for (const c of this.circles) {
+        const ox = c.x - a.x, oz = c.z - a.z, s = (ox * dz - oz * dx) / L; if (s > 3 || s < -3) { near?.delete(c); continue; }
+        const u = (ox * dx + oz * dz) / L2; if (u <= 0 || u >= 1 || a.y + dy * u > c.top || tied.some(t => Math.abs(t.x - c.x) + Math.abs(t.z - c.z) < .1)) { near?.delete(c); continue; }
+        const was = near?.get(c); near?.set(c, s); if (Math.abs(s) < c.core || was * s < 0) best = Math.min(best, u);
+      }
+      for (const o of this.boxes) {
+        const ox = o.x - a.x, oz = o.z - a.z; if (Math.abs(ox * dz - oz * dx) > o.rad * L) continue; const [au, av] = Arena.local(o, a.x, a.z), [bu, bv] = Arena.local(o, b.x, b.z); let s = 0, e = 1;
+        for (const [p, q, lo, hi] of [[au, bu, -o.hx, o.hx], [av, bv, -o.hz, o.hz], [a.y, b.y, o.low, o.top]]) { const d = q - p; if (Math.abs(d) < 1e-6) { if (p < lo || p > hi) e = -1; } else { const m = (lo - p) / d, n = (hi - p) / d; s = Math.max(s, Math.min(m, n)); e = Math.min(e, Math.max(m, n)); } }
+        if (e > s && (e - s) * L > .15) best = Math.min(best, s);
+      }
+      return best > 1 ? null : { x: a.x + dx * best, y: a.y + dy * best, z: a.z + dz * best };
+    }
     clear(x, z, rad) { const p = { x, z }; return !this.resolve(p, rad, this.ground(x, z) + 1); }
     open(rad = 3) { for (let i = 0; i < 80; i++) { const a = Math.random() * BS.TAU, d = Math.sqrt(Math.random()), x = this.round ? Math.cos(a) * d * this.round * .85 : BS.rand(-.88, .88) * this.hx, z = this.round ? Math.sin(a) * d * this.round * .85 : BS.rand(-.88, .88) * this.hz; if (this.clear(x, z, rad)) return { x, z }; } return { x: 0, z: 0 }; }
     paint(w, d, color, x, z, rot = 0, y = .03) { this.g.box(w, .02, d, color, { p: [x, y, z], r: [0, rot, 0], id: GID, glow: -1 }); } // glow below zero: road paint, worn through in places
@@ -104,11 +135,14 @@
     for (const { x, side: s, team } of a.goals) {
       const { c, d, name, text } = BS.TEAMS[team], deep = 8, H = BS.BALL.BAR + .6;
       g.box(deep, .02, W * 2, c, { p: [x + s * deep / 2, .03, 0], id: GID, glow: -1 }); a.paint(.8, W * 2, L, x, 0, 0, .045); a.paint(.6, 60, L, x - s * 20, 0); for (const z of [-30, 30]) a.paint(20, .6, L, x - s * 10, z);
-      for (const z of [-W - .9, W + .9]) { b.cyl(.85, .95, H, c, { p: [x, H / 2, z], seg: 12 }); for (const y of [2.4, 5, 7.6]) b.cyl(.98, .98, .7, L, { p: [x, y, z], seg: 12 }); b.ball(1.15, d, { p: [x, H + .7, z] }); a.circle(x, z, .95, H); }
-      b.cyl(.6, .6, W * 2 + 1.8, c, { p: [x, H, 0], r: [Math.PI / 2, 0, 0], seg: 10 });
+      for (const z of [-W - .9, W + .9]) { b.cyl(.85, .95, H, c, { p: [x, H / 2, z], seg: 12 }); for (const y of [2.4, 5, 7.6]) b.cyl(.98, .98, .7, L, { p: [x, y, z], seg: 12 }); b.ball(1.15, d, { p: [x, H + .7, z] }); a.circle(x, z, .95, H + 1.6); }
+      b.cyl(.6, .6, W * 2 + 1.8, c, { p: [x, H, 0], r: [Math.PI / 2, 0, 0], seg: 10 }); a.box(x, 0, .5, W + .9, 0, H + .5, H - .5).bar = true;
       for (const z of [-W - .9, W + .9]) { a.box(x + s * (deep / 2 + .4), z, deep / 2, .3, 0, H); for (let y = 1; y < H; y += 1.6) b.box(deep, .1, .1, L, { p: [x + s * deep / 2, y, z], id: .7, glow: .1 }); for (let q = 1; q < deep; q += 1.6) b.box(.1, H, .1, L, { p: [x + s * q, H / 2, z], id: .7, glow: .1 }); }
       for (let y = 1; y < H; y += 1.6) b.box(.1, .1, W * 2 + 1.8, L, { p: [x + s * deep, y, 0], id: .7, glow: .1 }); for (let z = -W; z <= W; z += 1.6) b.box(.1, H, .1, L, { p: [x + s * deep, H / 2, z], id: .7, glow: .1 });
-      a.put(sign(name.toUpperCase(), 13, 3.6, '#15110e', text, { k: 40 }), x - s * .3, H + 2.6, 0, -s * Math.PI / 2);
+      // A roof of netting, strung up to the back so the ball rolls off it and out again.
+      const lift = BS.BALL.ROOF * deep, ang = Math.atan(BS.BALL.ROOF), run = Math.hypot(deep, lift); for (let z = -W - .9; z <= W + 1; z += 2.78) b.box(run, .1, .1, L, { p: [x + s * deep / 2, H + lift / 2, z], r: [0, 0, s * ang], id: .7, glow: .1 }); for (let q = 1; q <= deep; q += 1.75) b.box(.1, .1, W * 2 + 1.8, L, { p: [x + s * q, H + q * BS.BALL.ROOF, 0], id: .7, glow: .1 });
+      for (let z = -W; z <= W; z += 3.25) b.box(.1, lift, .1, L, { p: [x + s * deep, H + lift / 2, z], id: .7, glow: .1 });
+      a.put(sign(name.toUpperCase(), 13, 3.6, '#15110e', text, { k: 40 }), x - s * .3, H + 2.6, 0, -s * Math.PI / 2); a.box(x - s * .3, 0, .2, 6.5, 0, H + 4.4, H + .8);
     }
   }
 
@@ -129,7 +163,7 @@
       b.cyl(.55, .7, .5, INK, { p: [x, .25, z] }); b.cyl(.2, .22, 5.4, '#5f6d6a', { p: [x, 2.9, z], seg: 8 }); b.box(1.7, .16, .2, INK, { p: [x, 2.35, z] });
       for (const s of [1, -1]) { b.box(.55, .85, .5, '#a8803a', { p: [x + s * .8, 2.1 - (s > 0 && i % 3 === 0 ? .5 : 0), z], r: [0, 0, s > 0 && i % 3 === 0 ? .5 : 0] }); b.cyl(.17, .17, .08, INK, { p: [x + s * .8, 2.15, z + .27], r: [Math.PI / 2, 0, 0] }); }
       b.add(new T.ConeGeometry(.8, .6, 10, 1, true), '#9a4a34', { p: [x, 5.7, z] }); b.ball(.2, '#ffd98a', { p: [x, 5.45, z], glow: i % 4 ? 1 : -.1, seg: 8 });
-      a.circle(x, z, .5, 6);
+      a.circle(x, z, .5, 6, true, undefined, .3);
     }
     if (ball) pitch(a); else {
     // Snack bar in the middle.
@@ -157,7 +191,7 @@
     // Skyline of buttes and a water tower.
     for (let i = 0; i < 26; i++) { const t = i / 26 * BS.TAU + a.r(-.1, .1), R = a.r(260, 360), h = a.r(18, 62); b.cyl(a.r(14, 34), a.r(30, 52), h, i % 2 ? '#7a4a38' : '#5f3d34', { p: [Math.cos(t) * R, h / 2 - 1, Math.sin(t) * R], seg: 7, flat: 1, one: 1 }); }
     b.cyl(9, 9, 9, '#7d6a58', { p: [-132, 26, -78], seg: 14 }); b.add(new T.ConeGeometry(10, 5, 14), '#7a3a2a', { p: [-132, 33, -78] }); for (const [x, z] of [[-6, -6], [6, -6], [6, 6], [-6, 6]]) b.cyl(.6, .6, 23, INK, { p: [-132 + x, 11, -78 + z] });
-    for (let i = 0; i < 44; i++) { const q = i % 2 ? 1 : -1; a.tyres(-98 + i * 4.5 + a.r(-1, 1), q * 75.4, 1 + a.rnd() * 3 | 0); }
+    for (let i = 0; i < 44; i++) { const q = i % 2 ? 1 : -1; a.tyres(-98 + i * 4.5 + a.r(-1, 1), q * 76, 1 + a.rnd() * 3 | 0); }
     a.scrap(ball ? 40 : 90, 98);
     a.drumAt = ball ? [[0, 40], [0, -40], [-46, -56], [46, 56]] : [[-24, -20], [26, 26], [-50, 54], [70, 60], [-88, 10], [88, -40], [0, -58], [48, 14]];
     return a.done();
@@ -178,7 +212,7 @@
     for (const x of SX) for (const z of SZ) for (const s of [1, -1]) for (let k = -4; k <= 4; k++) { if (Math.abs(x + s * 14.5) < 116) a.paint(3, 1.1, '#d8d0c0', x + s * 14.5, z + k * 2.2); if (Math.abs(z + s * 14.5) < 92) a.paint(1.1, 3, '#d8d0c0', x + k * 2.2, z + s * 14.5); }
     const wall = ['#7d5a4a', '#6a4640', '#5b6068', '#8c5a40', '#56625e', '#6b5a52', '#4f5058', '#8a7350'], lampC = ['#ff4a30', '#ffb040', '#ffd070', '#8fd0a0'];
     let n = 0;
-    const lamp = (x, z, c) => { b.cyl(.4, .55, .7, INK, { p: [x, .35, z], seg: 8 }); b.cyl(.17, .2, 7, '#5a5f5c', { p: [x, 3.6, z], seg: 8 }); b.box(1.4, .25, 1.4, INK, { p: [x, 7.1, z] }); b.ball(.75, c, { p: [x, 7.8, z], glow: 1, seg: 10 }); a.circle(x, z, .42, 9); };
+    const lamp = (x, z, c) => { b.cyl(.4, .55, .7, INK, { p: [x, .35, z], seg: 8 }); b.cyl(.17, .2, 7, '#5a5f5c', { p: [x, 3.6, z], seg: 8 }); b.box(1.4, .25, 1.4, INK, { p: [x, 7.1, z] }); b.ball(.75, c, { p: [x, 7.8, z], glow: 1, seg: 10 }); a.circle(x, z, .42, 9, true, undefined, .3); };
     // A row of buildings with shopfronts facing (nx, nz).
     const building = (x, z, w, d, h, col, faces) => {
       b.box(w, h, d, col, { p: [x, h / 2, z] }); b.box(w + .7, .7, d + .7, CREAM, { p: [x, h + .1, z] });
@@ -223,7 +257,7 @@
       const gate = (x, z, along) => { for (let i = 0; i < 5; i++) { const o = (i - 2) * 5.6, px = along ? x + o : x, pz = along ? z : z + o; b.box(along ? 5 : .5, .5, along ? .5 : 5, i % 2 ? '#ff7a2f' : CREAM, { p: [px, 1.5, pz] }); b.box(along ? 5 : .5, .5, along ? .5 : 5, i % 2 ? CREAM : '#ff7a2f', { p: [px, .8, pz] }); b.ball(.28, '#ffb02e', { p: [px, 2.1, pz], glow: 1, seg: 6 }); } a.box(x, z, along ? 14.6 : .5, along ? .5 : 14.6, 0, 20); };
       gate(116, -16, true); gate(16, -92, false); gate(-16, 0, false); gate(0, 16, true); // shut the streets that are not on the circuit
       const arrow = (x, z, ry, right) => { const s = sign('', 12, 3.4, '#ffd23a', '#15110e', { k: 40 }), c = s.ctx, f = right ? 1 : -1; for (let i = -1; i < 2; i++) { const x0 = 240 + i * 120; c.beginPath(); for (const [u, v] of [[-34, -44], [4, -44], [40, 0], [4, 44], [-34, 44], [2, 0]]) c.lineTo(x0 + u * f, 68 + v); c.fill(); } s.tex.needsUpdate = true; a.put(s, x, 3.4, z, ry); };
-      arrow(ex - .4, 92, -Math.PI / 2, false); arrow(116, -14.8, 0, false); arrow(-14.8, 0, Math.PI / 2, true); arrow(0, -ez + .4, 0, false); arrow(-ex + .4, -92, Math.PI / 2, false); arrow(-116, ez - .4, Math.PI, false);
+      arrow(ex - .4, 92, -Math.PI / 2, false); arrow(116, -15.4, 0, false); arrow(-15.4, 0, Math.PI / 2, true); arrow(0, -ez + .4, 0, false); arrow(-ex + .4, -92, Math.PI / 2, false); arrow(-116, ez - .4, Math.PI, false);
       for (let i = 0; i < 12; i++) for (let k = 0; k < 2; k++) a.paint(1.6, 1.83, (i + k) % 2 ? '#fff' : '#1c1a19', -36 + k * 1.6, 92 - 10 + i * 1.83, 0, .04);
       for (const s of [1, -1]) { b.cyl(.5, .6, 9, '#8f3626', { p: [-36, 4.5, 92 + s * 13.2] }); a.circle(-36, 92 + s * 13.2, .6, 9); } a.put(sign('START  /  FINISH', 27, 3, '#15110e', '#ffe14d', { k: 36 }), -36, 8.4, 92, -Math.PI / 2);
     }
@@ -246,7 +280,7 @@
     a.g.box(1200, .1, 1200, '#957450', { p: [0, -4, 0], id: GID, raw: 1 });
     const rockC = ['#9a5f42', '#a8744e', '#7f4f3c'], at = (x, z) => a.ground(x, z);
     // Canyon wall.
-    for (let i = 0; i < 64; i++) { const t = i / 64 * BS.TAU, R = 143 + a.r(-2, 5), h = a.r(16, 34); b.cyl(a.r(7, 10), a.r(10, 13), h, rockC[i % 3], { p: [Math.cos(t) * R, h / 2 + 1, Math.sin(t) * R], seg: 7, flat: 1, one: 1, r: [0, a.r(0, 3), 0] }); if (i % 2) b.cyl(a.r(6, 8), a.r(7, 9), 1.6, '#c2a27a', { p: [Math.cos(t) * R, h + 1.4, Math.sin(t) * R], seg: 7, one: 1 }); }
+    for (let i = 0; i < 64; i++) { const t = i / 64 * BS.TAU, w = a.r(10, 13), R = 134.5 + w + a.r(0, 3), h = a.r(16, 34); b.cyl(a.r(7, 10), w, h, rockC[i % 3], { p: [Math.cos(t) * R, h / 2 + 1, Math.sin(t) * R], seg: 7, flat: 1, one: 1, r: [0, a.r(0, 3), 0] }); if (i % 2) b.cyl(a.r(6, 8), a.r(7, 9), 1.6, '#c2a27a', { p: [Math.cos(t) * R, h + 1.4, Math.sin(t) * R], seg: 7, one: 1 }); }
     for (let i = 0; i < 22; i++) { const t = i / 22 * BS.TAU, R = a.r(260, 380), h = a.r(50, 110); b.cyl(a.r(20, 40), a.r(34, 60), h, '#a5805e', { p: [Math.cos(t) * R, h / 2 - 5, Math.sin(t) * R], seg: 8, flat: 1, one: 1 }); }
     // Spires, cacti and oil pumps to swing from.
     const free = r => { for (let i = 0; i < 200; i++) { const t = a.rnd() * BS.TAU, d = Math.sqrt(a.rnd()) * 116, x = Math.cos(t) * d, z = Math.sin(t) * d; if (d > 14 && a.circles.every(c => Math.hypot(c.x - x, c.z - z) > c.r + r + 12)) return [x, z]; } return null; };
@@ -258,9 +292,9 @@
     { const y = at(78, -30) + 2.4; b.ball(3, '#d8ccb0', { p: [78, y, -32], s: [1, .85, 1.5] }); for (const s of [1, -1]) { b.ball(.85, INK, { p: [78 + s * 2, y + .9, -34], seg: 8 }); b.add(new T.ConeGeometry(.6, 3.4, 7), '#d8ccb0', { p: [78 + s * 2.6, y + 3, -30.5], r: [-.5, 0, -s * .6] }); } a.circle(78, -32, 3.4, 5); }
     for (const [x, z] of [[-62, 48], [30, -84], [-20, -60]]) { // windpumps
       const y = at(x, z); for (const [u, v] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) b.cyl(.14, .2, 11.4, INK, { p: [x + u * 1.05, y + 5.5, z + v * 1.05], r: [-v * .08, 0, u * .08], seg: 6 }); for (const q of [3, 6.4]) b.box(2.4, .2, 2.4, STEEL, { p: [x, y + q, z] });
-      const w = new Builder(); for (let i = 0; i < 12; i++) w.box(.75, 2.4, .1, i % 2 ? '#8a3f2c' : '#9a9284', { m: new T.Matrix4().makeRotationZ(i / 12 * BS.TAU).multiply(new T.Matrix4().makeTranslation(0, 1.9, 0)), r: [0, .5, 0] }); w.ball(.45, '#ffd23a'); const m = w.mesh(mats.solid); m.position.set(x, y + 11.6, z + 1); a.group.add(m); a.spin.push(m); a.circle(x, z, 1.5, 11);
+      const w = new Builder(); for (let i = 0; i < 12; i++) w.box(.75, 2.4, .1, i % 2 ? '#8a3f2c' : '#9a9284', { m: new T.Matrix4().makeRotationZ(i / 12 * BS.TAU).multiply(new T.Matrix4().makeTranslation(0, 1.9, 0)), r: [0, .5, 0] }); w.ball(.45, '#ffd23a'); const m = w.mesh(mats.solid); m.position.set(x, y + 11.6, z + 1); a.group.add(m); a.spin.push(m); a.circle(x, z, 1.5, 11, true, undefined, 1.1);
     }
-    const fans = []; for (let i = 0; i < 260; i++) { const t = i / 260 * BS.TAU, R = 131.6 + (i % 3) * 1.3; fans.push([Math.cos(t) * R, at(Math.cos(t) * R, Math.sin(t) * R), Math.sin(t) * R, Math.atan2(-Math.cos(t), -Math.sin(t))]); } a.crowd(fans);
+    const fans = []; for (let i = 0; i < 260; i++) { const t = i / 260 * BS.TAU, R = 132.6 + (i % 3) * 1.1; fans.push([Math.cos(t) * R, at(Math.cos(t) * R, Math.sin(t) * R), Math.sin(t) * R, Math.atan2(-Math.cos(t), -Math.sin(t))]); } a.crowd(fans);
     for (let i = 0; i < 90; i++) { const t = a.rnd() * BS.TAU, d = Math.sqrt(a.rnd()) * 126, x = Math.cos(t) * d, z = Math.sin(t) * d; b.add(new T.DodecahedronGeometry(a.r(.15, .45), 0), rockC[i % 3], { p: [x, at(x, z) + .05, z], one: 1 }); }
     for (const c of [[-40, 20, .6, '#6e3a30'], [52, -14, 2.2, '#5e7a72'], [-8, -44, 1.2, '#8a7a5a'], [24, 62, -.7, '#4a5866'], [-70, -40, .2, '#8a4030']]) if (a.clear(c[0], c[1], 5)) a.car(...c); a.scrap(120, 118);
     a.drumAt = [[14, -30], [-60, -8], [40, 16], [-16, 30], [66, -78], [-70, 78], [10, 74], [-104, -24], [104, 30]];
