@@ -198,7 +198,7 @@
       const hit = this.arena.resolve(j.p, .55, j.p.y + .8); if (hit) { const vn = -(j.v.x * hit.nx + j.v.z * hit.nz); if (vn > 0) { j.v.x += hit.nx * vn * 1.4; j.v.z += hit.nz * vn * 1.4; } } return land;
     }
     tumble(j, dt) {
-      j.tum += dt; const land = this.drift(j, dt); if (land > 5) { j.v.y = land * .42; j.spin.x *= .8; this.emit('thump', { p: j.p, v: land }); } const onG = j.p.y <= this.arena.ground(j.p.x, j.p.z) + .05; if (onG) { const k = Math.exp(-dt * 1.7); j.v.x *= k; j.v.z *= k; j.spin.x *= Math.exp(-dt * 2); }
+      j.tum += dt; const land = this.drift(j, dt); if (land > 5) { j.v.y = land * .42; j.spin.x *= .8; this.emit('thump', { j, p: j.p, v: land }); } const onG = j.p.y <= this.arena.ground(j.p.x, j.p.z) + .05; if (onG) { const k = Math.exp(-dt * 1.7); j.v.x *= k; j.v.z *= k; j.spin.x *= Math.exp(-dt * 2); }
       j.ang.x += j.spin.x * dt; j.ang.z += j.spin.z * dt * (onG ? 0 : 1);
       const rope = this.cables.find(q => q.b.ref === j && q.owner !== j);
       if (rope) { j.dragT = (j.dragT || 0) + dt; if (j.human) { if (j.ctl.act) { j.ctl.act = false; j.struggle += .21; this.emit('strain', { j }); } } else j.struggle += dt * (.3 + this.skill * .1) * j.ai.nerve; j.struggle = Math.max(0, j.struggle - dt * .12); if (j.struggle >= 1) { this.cut(rope, true); j.struggle = 0; j.dragT = 0; j.safe = Math.max(j.safe, .5); } else if (j.dragT > 3.6 && flat(j.v) > 8) { j.dragT = 0; this.out(j, rope.owner, 'DRAGGED OUT'); return; } } else j.dragT = 0;

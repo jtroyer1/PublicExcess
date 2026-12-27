@@ -4,7 +4,7 @@
   const K = { up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], L: ['KeyQ', 'KeyZ'], R: ['KeyE', 'KeyX'], boost: ['ShiftLeft', 'ShiftRight'], act: ['Space'] };
   class Input {
     constructor(canvas) {
-      this.canvas = canvas; this.keys = new Set(); this.mouse = [false, false, false]; this.dx = 0; this.dy = 0; this.edge = new Set(); this.locked = false; this.mx = 0; this.my = 0; this.playing = false; this.kind = 'keys'; this.pad = { b: [] }; this.stick = { x: 0, y: 0 }; this.tb = {};
+      this.canvas = canvas; this.keys = new Set(); this.mouse = [false, false, false]; this.dx = 0; this.dy = 0; this.edge = new Set(); this.locked = false; this.mx = 0; this.my = 0; this.playing = false; this.kind = 'keys'; this.pad = { b: [] }; this.stick = { x: 0, y: 0 }; this.tb = {}; this.line = { L: 0, R: 0 }; this.btn = { L: document.querySelector('#pads .l'), R: document.querySelector('#pads .r') };
       const typing = e => /INPUT|SELECT|TEXTAREA/.test(e.target.tagName);
       addEventListener('keydown', e => { if (typing(e) && e.code !== 'Escape') return; if (this.playing && (e.code === 'Space' || e.code.startsWith('Arrow') || e.code === 'Tab')) e.preventDefault(); if (e.repeat) return; this.kind = 'keys'; this.keys.add(e.code); for (const k in K) if (K[k].includes(e.code)) this.edge.add(k); this.onkey?.(e.code, e); });
       addEventListener('keyup', e => this.keys.delete(e.code)); addEventListener('blur', () => { this.keys.clear(); this.mouse.fill(false); this.onblur?.(); });
@@ -28,7 +28,7 @@
     poll() {
       const g = [...(navigator.getGamepads?.() || [])].find(q => q && q.connected), was = this.pad.b; const dz = v => Math.abs(v) < .16 ? 0 : (v - Math.sign(v) * .16) / .84;
       if (!g) { this.pad = { b: [] }; return; } const b = g.buttons.map(q => q.pressed || q.value > .35), a = g.axes; this.pad = { b, lx: dz(a[0] || 0), ly: dz(a[1] || 0), rx: dz(a[2] || 0), ry: dz(a[3] || 0), lt: g.buttons[6]?.value || 0, rt: g.buttons[7]?.value || 0 };
-      const hit = i => b[i] && !was[i]; if (b.some(Boolean) || Math.abs(this.pad.lx) > .3) this.kind = 'pad'; if (hit(0)) this.edge.add('act'); if (hit(4)) this.edge.add('L'); if (hit(5) || hit(7)) this.edge.add('R'); if (hit(9)) this.onkey?.('Escape'); if (hit(0) || hit(9)) this.onpad?.(hit(9) ? 'start' : 'a');
+      const hit = i => b[i] && !was[i]; if (b.some(Boolean) || Math.abs(this.pad.lx) > .3) this.kind = 'pad'; if (hit(0)) this.edge.add('act'); if (hit(4)) this.edge.add('L'); if (hit(5)) this.edge.add('R'); if (hit(7)) this.edge.add('trig'); if (hit(9)) this.onkey?.('Escape'); if (hit(0) || hit(9)) this.onpad?.(hit(9) ? 'start' : 'a');
     }
     // Writes this frame's wishes into the rider's controls.
     drive(j, cam, dt, sens) {
@@ -37,9 +37,14 @@
       if (foot) {
         const edgeTurn = !this.locked && this.kind === 'keys'; cam.yaw -= this.dx * .0024 * sens + (P.rx || 0) * 2.9 * dt * sens + (edgeTurn ? Math.sign(this.mx) * Math.max(0, Math.abs(this.mx) - .25) * 3.4 * dt : 0); cam.pitch = cl(cam.pitch - this.dy * .0018 * sens - (P.ry || 0) * 1.6 * dt, -.45, .32);
         const fw = cl(y - (P.ly || 0), -1, 1), rt = cl(x, -1, 1), m = Math.max(1, Math.hypot(fw, rt)); c.mx = (Math.sin(cam.yaw) * fw - Math.cos(cam.yaw) * rt) / m; c.mz = (Math.cos(cam.yaw) * fw + Math.sin(cam.yaw) * rt) / m; if (this.kind === 'touch' && Math.abs(rt) > .2) cam.yaw -= rt * dt * 1.3;
-        j.aim = cam.yaw; j.aimP = cam.pitch; if (j.state === 'foot' && (e.has('m0') || e.has('L') || e.has('R') || e.has('m2'))) c.fire = true; c.L = c.R = c.boost = false; j.was.L = j.was.R = true;
-      } else { c.steer = cl(x, -1, 1); c.thr = cl(y + (P.rt || 0) - (P.lt || 0), -1, 1); if (this.kind === 'touch') c.thr = cl(-this.stick.y * 1.4, -1, 1); c.boost = this.down('boost') || !!P.b[2] || !!P.b[1]; c.L = this.down('L') || this.mouse[0] || !!P.b[4]; c.R = this.down('R') || this.mouse[2] || !!P.b[5]; c.fire = false; }
+        j.aim = cam.yaw; j.aimP = cam.pitch; if (j.state === 'foot' && (e.has('m0') || e.has('L') || e.has('R') || e.has('m2') || e.has('trig'))) c.fire = true; c.L = c.R = c.boost = false; j.was.L = j.was.R = true; this.line.L = this.line.R = 0;
+      } else { c.steer = cl(x, -1, 1); c.thr = cl(y + (P.rt || 0) - (P.lt || 0), -1, 1); if (this.kind === 'touch') c.thr = cl(-this.stick.y * 1.4, -1, 1); c.boost = this.down('boost') || !!P.b[2] || !!P.b[1]; for (const [s, m] of [['L', 'm0'], ['R', 'm2']]) { c[s] = this.wire(j, s, e.has(s) || e.has(m), dt); } c.fire = false; }
       if (act) c.act = true; this.flush();
+    }
+    // A tap fires a line and it stays on by itself; tap again to let go. line: 0 idle, up to .4 waiting to fire, 1 out.
+    wire(j, s, tap, dt) {
+      const W = this.line, q = j.cab[s], out = !!q && q.state !== 'back'; if (tap) W[s] = W[s] > 0 ? 0 : .4; else if (out && W[s] > 0) W[s] = 1; else if (!out) W[s] = W[s] === 1 ? 0 : Math.max(0, W[s] - dt);
+      this.btn[s]?.classList.toggle('lit', W[s] > 0); return W[s] === 1 || (W[s] > 0 && !q && j.cd[s] <= 0);
     }
     flush() { this.dx = this.dy = 0; this.edge.clear(); }
   }

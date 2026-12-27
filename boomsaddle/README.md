@@ -3,8 +3,8 @@
 ![Swinging round a post at the drive-in as another rider goes out](docs/drivein.jpg)
 
 Rocket riders, steel cables, last one in wins. A homage to the rocket-riding, rope-slinging arena games of the mid-nineties,
-with its own name, riders, arenas and surf-rock tunes. Cel shaded in dirty ink, rust and smoke. Every model is built in code
-and every sound is synthesised.
+with its own name, riders, arenas and surf-rock tunes. Cel shaded in dirty ink, rust and smoke. Every model is built in code.
+The tunes are original, played on sampled guitars, drums, bass and trumpets, and the effects and screams are real recordings.
 
 | | |
 |---|---|
@@ -18,8 +18,8 @@ Open `index.html` in a browser. Nothing to install or build, and it works offlin
 | | On a rocket | On foot |
 |---|---|---|
 | W A S D | Steer, faster, slower | Run |
-| Q or left click | Left cable (hold) | Fire a hook |
-| E or right click | Right cable (hold) | Fire a hook |
+| Q or left click | Left cable (tap on, tap off) | Fire a hook |
+| E or right click | Right cable (tap on, tap off) | Fire a hook |
 | Space | One rival hooked: yank. Both cables hooked: tie the two together. Ball hooked: heave it where your nose points | Dive. On a wire: zip along it. Being dragged: mash to break free |
 | Shift | Boost | |
 | Mouse wheel, C | Camera distance, also in Settings | Same |
@@ -56,7 +56,9 @@ Gamepad: LB/RB cables and hooks, triggers for speed, A yank or dive, X boost, ri
 | `js/arenas.js` | the three arenas and their colliders |
 | `js/kit.js` | rockets, riders, poses, effects |
 | `js/render.js` | cel shading, grime, ink lines, smoke |
-| `js/audio.js` | the three tunes (written as text) and all effects |
+| `js/audio.js` | plays the band, the effects and the screams, and balances them |
+| `audio/` | the finished tunes and effects, with [credits and licences](audio/CREDITS.md) |
+| `tools/audio/` | the tunes note by note, and the scripts that render them; not needed to play |
 | `js/game.js`, `js/hud.js`, `js/input.js` | running order and camera, overlay, controls |
 | `vendor/` | three.js (MIT) and two fonts (OFL) |
 

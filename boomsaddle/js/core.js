@@ -23,7 +23,7 @@ window.BS = {};
   BS.pick = list => list[Math.random() * list.length | 0];
   BS.shuffle = list => { for (let i = list.length - 1; i > 0; i--) { const k = Math.random() * (i + 1) | 0; [list[i], list[k]] = [list[k], list[i]]; } return list; };
 
-  const defaults = { arena: 'drivein', mode: 'elimination', skill: 0, rider: 0, music: .7, sfx: .8, shake: 1, sens: 1, zoom: 1 };
+  const defaults = { arena: 'drivein', mode: 'elimination', skill: 0, rider: 0, music: .7, sfx: .8, shake: 1, sens: 1, zoom: 1, rides: 0 };
   BS.settings = { ...defaults };
   try { Object.assign(BS.settings, JSON.parse(localStorage.getItem('boomsaddle') || '{}')); } catch (e) { /* storage may be off */ }
   BS.save = () => { try { localStorage.setItem('boomsaddle', JSON.stringify(BS.settings)); } catch (e) { /* fine */ } };
