@@ -75,9 +75,9 @@
       switch (k) {
         case 'boom': if (near > .15) this.dip(1 - .55 * near, .5, .45); break;
         case 'wall': if (hard > .8) this.any('skid', p, ear, .5, .08, .05); break;
-        case 'unseat': this.any('thump', p, ear, 1.1); this.yell(a.j, p, ear, 1.15); if (near > .3) this.dip(1 - .45 * near, .8, .4); break;
-        case 'out': this.any('thump', p, ear, 1.2); this.any('ram', p, ear, .5); this.yell(a.j, p, ear, 1.25); if (near > .3) this.dip(1 - .5 * near, .9, .4); break;
-        case 'oof': this.any('thump', p, ear, .9); if (a.j) this.yell(a.j, p, ear, .9, 'grunt'); break;
+        case 'unseat': this.any('thump', p, ear, 1.1); this.yell(a.j, p, ear, 1.9); if (near > .3) this.dip(1 - .45 * near, .8, .4); break;
+        case 'out': this.any('thump', p, ear, 1.2); this.any('ram', p, ear, .5); this.yell(a.j, p, ear, 2); if (near > .3) this.dip(1 - .5 * near, .9, .4); break;
+        case 'oof': this.any('thump', p, ear, .9); if (a.j) this.yell(a.j, p, ear, 1.3, 'grunt'); break;
         case 'roll': if (a.j) this.yell(a.j, p, ear, .5, 'grunt'); break;
         case 'dry': this.shot('dry', null, null, .8); break; case 'strain': this.shot('strain', null, null, .6, rand(.9, 1.15)); break; case 'dodge': this.any('whoosh', null, null, .9); break; case 'ui': this.shot('ui', null, null, .7, rand(.96, 1.04)); break;
         case 'count': this.shot('clank0', null, null, .8, 1.1); break; case 'go': this.shot('horn', null, null, .9, 1.12); this.shot('mount', null, null, .8, .9); break; case 'lap': this.shot('clank0', null, null, .7, 1.3); this.shot('clank0', null, null, .8, 1.74, .16); break;
