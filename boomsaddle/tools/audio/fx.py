@@ -1,7 +1,7 @@
 # Builds every effect from recorded sounds: layered for weight, driven a little, trimmed, and matched in loudness.
 import sys,json
 from dsp import *
-P=B+'dl/game-sound-effects/package/public/sounds/'; F=B+'dl/fd/'; L=B+'src/LibreQuake/lq1/sound/'
+P=B+'dl/game-sound-effects/package/public/sounds/'
 OA,FS,IM,SF=P+'opengameart/',P+'freesound/',P+'impact-sounds/',P+'sci-fi-sounds/'
 def g(f,rate=1,a=0,b=None):
     x=load(f); x=x[int(a*SR):int(b*SR) if b else None]; x=x/(np.abs(x).max()+1e-9); return resamp(x,np.arange(0,len(x)-3,rate)) if rate!=1 else x.copy()

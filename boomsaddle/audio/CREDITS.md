@@ -14,30 +14,13 @@ are connected with Boomsaddle or endorse it.
 ## Effects (all CC0 1.0)
 
 - Impacts, thrusters, engines and explosions: [Kenney](https://kenney.nl), Impact Sounds and Sci-Fi Sounds
-- Whip, chains, clangs, slams, steam, whistle, thunder, siren, crowd, applause and one scream: CC0 recordings from
-  [OpenGameArt](https://opengameart.org), including Owlish Media's Sound Effects Pack
+- Whip, chains, clangs, slams, steam, whistle, thunder, siren, crowd and applause: CC0 recordings from
+  [OpenGameArt](https://opengameart.org)
 - From [Freesound](https://freesound.org): tyres by waveplay, gates by celadon_noise, lighter by Kodack, firework by kingsrow
 - Gathered by the npm package `game-sound-effects`
 
-## Voices (BSD 3-Clause)
+## Voices (all CC0 1.0, from OpenGameArt)
 
-Some screams and grunts are made from recordings in Freedoom and LibreQuake.
-
-Copyright © 2001-2027 Contributors to the Freedoom project. All rights reserved.
-Copyright © 2019-2023 Contributors to the LibreQuake project. All rights reserved.
-
-Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following
-conditions are met:
-
-- Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
-- Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer
-  in the documentation and/or other materials provided with the distribution.
-- Neither the name of the Freedoom project, nor the name of the LibreQuake project, nor the names of their contributors may be
-  used to endorse or promote products derived from this software without specific prior written permission.
-
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS “AS IS” AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT
-NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL
-THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
-(INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
-INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
-OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+- "Male Grunt/Yelling sounds" by HaelDB: four men, most of the screams and all of the grunts
+- "Female high-pitched scream SFX" by WuxiaScrub and "Female Scream 1" by Nocturnal_Vanguard
+- A scream from Owlish Media's Sound Effects Pack

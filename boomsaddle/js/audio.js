@@ -8,6 +8,7 @@
   const SONGS = [{ name: 'Last Reel at Sundown' }, { name: 'Neon Undertow' }, { name: 'Buzzard Stomp' }];
   const bytes = b64 => { const s = atob(b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; };
   const script = src => new Promise((ok, no) => { const e = document.createElement('script'); e.src = src; e.onload = ok; e.onerror = () => { e.remove(); no(new Error('missing ' + src)); }; document.head.append(e); });
+  const HIGH = new Set('Dot Mama Ginny Sister Vera Peggy Wanda Ada Faye Nan Iris'.split(' ')); // riders with the higher voices
   const LOUD = 26; // metres at which a sound has dropped to half
   // name: [recordings, volume, how much the pitch wanders]
   const FX = {
@@ -31,7 +32,7 @@
       await Promise.all(Object.entries(BS.fxData).map(async ([k, a]) => {
         const b = await this.c.decodeAudioData(bytes(a[0]).buffer), d = b.getChannelData(0); let i = 0; if (!a[2]) while (i < d.length && Math.abs(d[i]) < .012) i++; // skip the blank the encoder adds, so hits land on time
         this.bank[k] = { b, at: Math.max(0, i / b.sampleRate - .001), loop: a[2] ? [a[1], a[2]] : null }; const m = /^([a-z]+)\d+$/.exec(k); if (m) (this.sets[m[1]] ||= []).push(k);
-      })); BS.fxData = null; for (const k in this.sets) this.sets[k].sort((p, q) => p.slice(-2).localeCompare(q.slice(-2), 'en', { numeric: true }));
+      })); BS.fxData = null; for (const k in this.sets) this.sets[k].sort((p, q) => p.localeCompare(q, 'en', { numeric: true }));
     }
 
     // ---- Band ------------------------------------------------------------------
@@ -61,10 +62,11 @@
       s.start(t, q.at); const e = { s, vol, end: t + (q.b.duration - q.at) / rate }; this.live.push(e); return e;
     }
     any(set, p, ear, v, wob = .06, delay = 0) { const a = this.sets[set]; return a && this.shot(pick(a), p, ear, v, 1 + rand(-wob, wob), delay); }
-    voice(j) { // every rider keeps one scream and one build for good
-      if (!this.sets.scream || !this.sets.grunt) return null; let h = 7; for (const ch of j?.name || 'x') h = (h * 31 + ch.charCodeAt(0)) >>> 0; const a = this.sets.scream, b = this.sets.grunt; return { scream: a[h % a.length], grunt: b[(h >> 5) % b.length], rate: .9 + (h >> 9) % 23 / 100 };
+    voice(j) { // every rider keeps one scream for good
+      const S = this.sets, i = BS.cast.findIndex(c => c.name === j?.name); if (!S.scream || !S.wail || !S.grunt) return null; const high = q => HIGH.has(q.name.split(' ')[0]), up = i >= 0 && high(BS.cast[i]), n = BS.cast.slice(0, Math.max(0, i)).filter(q => high(q) === up).length, a = up ? S.wail : S.scream;
+      return { scream: a[n % a.length], grunt: S.grunt[n % S.grunt.length], rate: [1, .92, 1.09][Math.floor(n / a.length) % 3], up: up ? 1.28 : 1 };
     }
-    yell(j, p, ear, v = 1, k = 'scream') { const q = this.voice(j); return q && this.shot(q[k], p, ear, v, q.rate * rand(.97, 1.04), k === 'scream' ? .03 : 0); }
+    yell(j, p, ear, v = 1, k = 'scream') { const q = this.voice(j); return q && this.shot(q[k], p, ear, v, q.rate * (k === 'grunt' ? q.up : 1) * rand(.97, 1.04), k === 'scream' ? .03 : 0); }
     cheer(v) { this.any('cheer', null, null, clamp(v, .2, 1.6) * .55, .04); }
     sfx(k, p, ear, a = {}) {
       const c = this.c, t = c.currentTime, F = FX[k]; if (c.state === 'suspended') return; const tag = k + (a.j ? a.j.id : ''); if (t - (this.lately[tag] ?? -9) < .05) return; this.lately[tag] = t;
