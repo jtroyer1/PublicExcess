@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Boomsaddle</title>
-<meta name="claude:search" content="Boomsaddle is a cel-shaded 3D arcade game played in the browser. You ride a rocket, fire steel cables from either side to swing round posts and yank rivals out of the saddle, and fight on foot with a three-shot grapple when you get knocked off. Three arenas: a drive-in, a neon street circuit for racing, and a 24-rider desert free-for-all, with a surf-rock soundtrack. A rocket rodeo, vehicular combat and elimination game.">
+<meta name="claude:search" content="Boomsaddle is a cel-shaded 3D arcade game played in the browser. You ride a rocket, fire steel cables from either side to swing round posts and yank rivals out of the saddle, and fight on foot with a three-shot grapple when you get knocked off. Three arenas: a drive-in, a neon street circuit for racing, and a 24-rider desert free-for-all, plus a five-a-side ball mode with goals, and a surf-rock soundtrack. A rocket rodeo, vehicular combat, elimination and rocket ball game.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -11,7 +11,7 @@
 <canvas id="view"></canvas><canvas id="over"></canvas>
 
 <div id="hud" aria-live="off">
-  <div id="score"><b id="bigN">10</b><span id="bigL">still in</span><em id="sub"></em></div>
+  <div id="score"><b id="bigN">10</b><span id="bigL">still in</span><div id="goals"><span id="t0">Grape</span><b id="s0">0</b><b id="s1">0</b><span id="t1">Lime</span></div><em id="sub"></em></div>
   <div id="tally"><b id="kos">0</b><span id="kosL">knockouts</span></div>
   <div id="feed"></div>
   <p id="tip" hidden></p>
@@ -33,11 +33,11 @@
   <h1 aria-label="Boomsaddle">Boom<br>saddle</h1>
   <p class="lede">Rocket riders. Steel cables. Last one in wins.</p>
   <div class="arenas" role="group" aria-label="Arena">
-    <button data-arena="drivein" class="a1"><b>Sundown Drive-In</b><span>Flat, fast, full of posts. 10 riders.</span></button>
+    <button data-arena="drivein" class="a1"><b>Sundown Drive-In</b><span>Flat, fast, full of posts. 10 riders, or five a side.</span></button>
     <button data-arena="neon" class="a2"><b>Neon Block</b><span>City streets after dark. 8 riders.</span></button>
     <button data-arena="basin" class="a3"><b>Buzzard Basin</b><span>Rolling hills, 24-rider free-for-all.</span></button>
   </div>
-  <div class="row"><div class="seg" role="group" aria-label="Game"><button data-mode="elimination">Elimination</button><button data-mode="race">Race</button></div>
+  <div class="row"><div class="seg" role="group" aria-label="Game"><button data-mode="elimination">Elimination</button><button data-mode="race">Race</button><button data-mode="ball">Ball</button></div>
   <div class="seg" role="group" aria-label="Rivals"><button data-skill="0">Rookies</button><button data-skill="1">Pros</button><button data-skill="2">Maniacs</button></div></div>
   <div class="rider"><button id="prev" aria-label="Previous rider">&lsaquo;</button><span id="who">Dot Comet</span><button id="next" aria-label="Next rider">&rsaquo;</button></div>
   <button id="ride" class="go">Ride</button>
@@ -54,6 +54,7 @@
       <dt>W A S D, mouse</dt><dd>Run and aim</dd><dt>Click</dt><dd>Fire a hook. A rider: yank them off. An empty rocket: reel yourself aboard. A post: leave a trip wire.</dd><dt>Space</dt><dd>Dive, which rockets pass over. On a wire: zip along it. Being dragged: mash it.</dd></dl>
       <h3>Gamepad</h3><dl><dt>LB RB</dt><dd>Cables and hooks</dd><dt>A, X</dt><dd>Yank or dive, boost</dd><dt>Triggers</dt><dd>Faster, slower</dd></dl></div>
   </div>
+  <p><b>Ball</b> is five a side at the drive-in. Ram the giant jawbreaker into the other team's goal, or hook it, tow it and press Space to heave it where your nose points. First to five, or most goals in three minutes. Nobody is ever out.</p>
   <p>Red drums explode, and you can tow them. A cable stretched across a street unseats whoever hits it. Esc pauses, F is full screen.</p>
   <button class="back go">Back</button>
 </section>
@@ -84,6 +85,7 @@
 <script src="js/kit.js"></script>
 <script src="js/arenas.js"></script>
 <script src="js/sim.js"></script>
+<script src="js/ball.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/input.js"></script>
 <script src="js/hud.js"></script>

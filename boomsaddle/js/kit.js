@@ -96,8 +96,9 @@
   }
   const cache = new Map();
   const memo = (k, f) => { if (!cache.has(k)) cache.set(k, f()); return cache.get(k); };
+  const paint = st => memo('r' + st.a + st.b + st.nose + st.fin, () => rocketGeo(st));
   function makeRocket(st) {
-    const g = new T.Group(), body = new T.Mesh(memo('r' + st.a + st.b + st.nose + st.fin, () => rocketGeo(st)), mats.solid);
+    const g = new T.Group(), body = new T.Mesh(paint(st), mats.solid); g.st = st;
     body.castShadow = true; body.receiveShadow = true;
     const flame = new T.Mesh(memo('flame', flameGeo), mats.solid); flame.position.z = -2.15;
     g.add(body, flame); g.body = body; g.flame = flame;
@@ -147,7 +148,7 @@
     return b.geo();
   }
   function makeRider(s) {
-    const mesh = new T.SkinnedMesh(memo('j' + s.name, () => riderGeo(s)), mats.skin), bones = {};
+    const mesh = new T.SkinnedMesh(memo('j' + s.name + (s.kit ?? ''), () => riderGeo(s)), mats.skin), bones = {};
     const list = BONES.map(([n, par, o]) => { const bn = new T.Bone(); bn.position.set(...o); if (par) bones[par].add(bn); bones[n] = bn; return bn; });
     mesh.add(bones.hips); mesh.bind(new T.Skeleton(list)); mesh.castShadow = true; mesh.receiveShadow = true; mesh.frustumCulled = false;
     const g = new T.Group(); g.add(mesh); g.bones = bones; g.mesh = mesh; g.cur = {}; list.forEach((_, i) => g.cur[BONES[i][0]] = [0, 0, 0]);
@@ -265,5 +266,13 @@
 
   function drumGeo() { return new Builder().cyl(.62, .62, 1.5, '#e8372c', { seg: 12 }).cyl(.66, .66, .12, INK, { p: [0, .35, 0], seg: 12 }).cyl(.66, .66, .12, INK, { p: [0, -.35, 0], seg: 12 }).cyl(.64, .64, .34, '#ffd23a', { seg: 12 }).geo(); }
 
-  Object.assign(BS, { Builder, mats, makeRocket, makeRider, pose, cast, sign, Fx, drumGeo: () => memo('drum', drumGeo), INK, CREAM, STEEL });
+  // The jawbreaker: candy rings round a pole, with a spot on each end so you can read its spin.
+  function ballGeo(R) {
+    const b = new Builder(), C2 = ['#ff3f7f', CREAM, '#19b5c9', CREAM, '#ffc21f', CREAM, '#19b5c9', CREAM, '#ff3f7f'], n = C2.length;
+    C2.forEach((c, i) => b.add(new T.SphereGeometry(R, 26, 3, 0, BS.TAU, i / n * Math.PI, Math.PI / n), c, { one: 1 }));
+    for (const s of [1, -1]) b.add(new T.SphereGeometry(R * 1.012, 18, 2, 0, BS.TAU, 0, .17), INK, { r: [s > 0 ? 0 : Math.PI, 0, 0], one: 1 });
+    return b.geo();
+  }
+
+  Object.assign(BS, { Builder, mats, repaint: (m, st) => { m.st = st; m.body.geometry = paint(st); }, ballGeo: R => memo('ball' + R, () => ballGeo(R)), makeRocket, makeRider, pose, cast, sign, Fx, drumGeo: () => memo('drum', drumGeo), INK, CREAM, STEEL });
 })();

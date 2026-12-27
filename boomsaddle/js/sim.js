@@ -13,9 +13,9 @@
       Object.assign(this, { arena, mode: o.mode, skill: o.skill, emit: o.emit || (() => {}), t: 0, clock: 0, phase: 'count', count: 3.2, jockeys: [], rockets: [], cables: [], drums: [], queue: [], overtime: false, laps: 4, finished: 0, attract: !!o.attract, nid: 1 });
       if (this.attract) this.phase = 'play';
       const n = o.riders || arena.riders, order = [o.player ?? 0, ...BS.shuffle(BS.cast.map((_, i) => i).filter(i => i !== (o.player ?? 0)))].slice(0, n);
-      order.forEach((ci, i) => this.addJockey(BS.cast[ci], i === 0 && !this.attract));
+      const ball = this.mode === 'ball'; order.forEach((ci, i) => { this.addJockey(ball ? BS.kitOut(BS.cast[ci], i % 2) : BS.cast[ci], i === 0 && !this.attract); if (ball) this.jockeys[i].team = i % 2; });
       this.player = this.attract ? null : this.jockeys[0];
-      this.limit = 100 + n * 4;
+      this.limit = 100 + n * 4; if (ball) { this.setupBall(); return; }
       const slots = this.mode === 'race' ? this.jockeys.map((_, i) => ({ x: arena.startAt.x - 9 - Math.floor(i / 3) * 8, z: arena.startAt.z + (i % 3 - 1) * 6.5, yaw: Math.PI / 2 })) : this.ring(n);
       if (this.mode === 'race') slots.reverse(); // you start at the back
       this.jockeys.forEach((j, i) => { const s = slots[i], r = this.addRocket(s.x, s.z, s.yaw, j.st); this.seat(j, r, true); });
@@ -37,16 +37,18 @@
     addRocket(x, z, yaw, st) { const r = { id: this.nid++, st, p: vec(x, this.arena.ground(x, z) + 1.05, z), v: vec(), yaw, yr: 0, pitch: 0, roll: 0, rider: null, last: null, wild: 0, swing: 0, air: false, boosting: false, thr: 0, hot: 0 }; this.rockets.push(r); return r; }
     addDrum(x, z) { this.drums.push({ id: this.nid++, p: vec(x, this.arena.ground(x, z) + .75, z), v: vec(), a: 0, by: null }); }
     seat(j, r, quiet) {
-      j.rocket = r; r.rider = j; r.last = j; r.wild = 0; j.state = 'ride'; j.grip = Math.max(j.grip, 65); j.yaw = r.yaw; j.safe = 0; j.mountT = .6;
+      j.rocket = r; r.rider = j; r.last = j; if (this.ball) r.st = j.st; // stolen rockets change colours
+       r.wild = 0; j.state = 'ride'; j.grip = Math.max(j.grip, 65); j.yaw = r.yaw; j.safe = 0; j.mountT = .6;
       this.cut(j.cab.F); for (const c of [...this.cables]) if (c.b.ref === r && c.b.kind === 'rocket') c.b = { kind: 'jockey', ref: j };
       if (!quiet) this.emit('mount', { j });
     }
+    foe(a, b) { return a !== b && (a.team === undefined || a.team !== b.team); }
     get alive() { return this.jockeys.filter(j => j.state !== 'out'); }
 
     // ---- Anchors: the things a cable end can hold --------------------------------
     body(a) { return a.kind === 'post' || a.kind === 'tip' ? null : a.kind === 'jockey' ? (a.ref.rocket || a.ref) : a.ref; }
     im(a, c) { // inverse mass
-      if (a.kind === 'post' || a.kind === 'tip') return 0; if (a.kind === 'drum') return 2.4;
+      if (a.kind === 'post' || a.kind === 'tip') return 0; if (a.kind === 'drum') return 2.4; if (a.kind === 'ball') return 1.15;
       if (a.kind === 'jockey' && !a.ref.rocket) return c.owner === a.ref && a === c.a ? .85 : 2.6; return 1;
     }
     at(a, out, c) {
@@ -63,7 +65,8 @@
         const an = Math.atan2(f, s); if (an < -.62 || an > 1.22 || (other && other.b.ref && other.b.ref === ref)) return; list.push({ x, y, z, d, score: d + Math.abs(an - .32) * 17 + bonus, make, ref });
       };
       for (const h of this.arena.hooks) test(h.x, h.y, h.z, 0, () => ({ kind: 'post', x: h.x, y: h.y, z: h.z }), h);
-      for (const k of this.jockeys) if (k !== j && k.state !== 'out') { const q = k.rocket ? k.rocket.p : k.p; test(q.x, q.y + 1, q.z, k.rocket ? -11 : -7, () => ({ kind: 'jockey', ref: k }), k); }
+      if (this.ball) { const q = this.ball; test(q.p.x, q.p.y, q.p.z, -20, () => ({ kind: 'ball', ref: q }), q); }
+      for (const k of this.jockeys) if (this.foe(j, k) && k.state !== 'out') { const q = k.rocket ? k.rocket.p : k.p; test(q.x, q.y + 1, q.z, k.rocket ? -11 : -7, () => ({ kind: 'jockey', ref: k }), k); }
       for (const q of this.rockets) if (!q.rider && !q.drop) test(q.p.x, q.p.y, q.p.z, 9, () => ({ kind: 'rocket', ref: q }), q);
       for (const q of this.drums) test(q.p.x, q.p.y, q.p.z, 5, () => ({ kind: 'drum', ref: q }), q);
       list.sort((a, b) => a.score - b.score); for (let i = 0; i < Math.min(5, list.length); i++) if (this.arena.sees(r.p, list[i])) return list[i]; return null;
@@ -71,7 +74,8 @@
     onFootTarget(j, yaw, pitch, cone, limit = FOOT_REACH) { // what the wrist launcher is pointing at
       const dx = Math.sin(yaw), dz = Math.cos(yaw); let best = null, bs = cone;
       const test = (x, y, z, w, make, ref) => { const ex = x - j.p.x, ez = z - j.p.z, d = Math.hypot(ex, ez); if (d > limit || d < 1.5) return; const a = Math.abs(angDiff(yaw, Math.atan2(ex, ez))) * w * (.55 + d / limit); if (a < bs && this.arena.sees(j.p, { x, z })) { bs = a; best = { x, y, z, d, make, ref }; } };
-      for (const k of this.jockeys) if (k !== j && k.state !== 'out') { const q = k.rocket ? k.rocket.p : k.p; test(q.x, q.y + 1.2, q.z, .8, () => ({ kind: 'jockey', ref: k }), k); }
+      if (this.ball) { const q = this.ball; test(q.p.x, q.p.y, q.p.z, .9, () => ({ kind: 'ball', ref: q }), q); }
+      for (const k of this.jockeys) if (this.foe(j, k) && k.state !== 'out') { const q = k.rocket ? k.rocket.p : k.p; test(q.x, q.y + 1.2, q.z, .8, () => ({ kind: 'jockey', ref: k }), k); }
       for (const q of this.rockets) if (!q.rider && !q.drop) test(q.p.x, q.p.y + .3, q.p.z, .75, () => ({ kind: 'rocket', ref: q }), q);
       for (const q of this.drums) test(q.p.x, q.p.y, q.p.z, 1.3, () => ({ kind: 'drum', ref: q }), q);
       for (const h of this.arena.hooks) test(h.x, h.y, h.z, 1.5, () => ({ kind: 'post', x: h.x, y: h.y, z: h.z }), h);
@@ -90,16 +94,17 @@
 
     // ---- Losing your seat, and losing outright -----------------------------------
     hurt(j, d, by, why) {
-      if (j.state !== 'ride' || d <= 0 || j.mountT > 0 || this.phase === 'count') return; if (j.human) d *= [.6, .8, 1][this.skill];
+      if (by && by !== j && !this.foe(j, by)) return; // team-mates bounce off each other
+      if (j.state !== 'ride' || d <= 0 || j.mountT > 0 || this.phase === 'count') return; if (j.human) d *= [.6, .8, 1][this.skill]; if (this.ball) d *= .7; // more riding, less walking
       j.grip -= d; j.hurtT = 0; if (by && by !== j) { j.lastBy = by; j.lastT = this.t; } if (d > 6) this.emit('hurt', { j, d }); if (j.grip <= 0) this.unseat(j, by || (this.t - (j.lastT || -9) < 3 ? j.lastBy : null), why);
     }
     unseat(j, by, why, kick) {
       const r = j.rocket; if (!r) return; r.rider = null; r.wild = rand(1.1, 2.2); r.yr = rand(-1.4, 1.4); j.rocket = null; this.cut(j.cab.L); this.cut(j.cab.R);
       j.state = 'tumble'; j.tum = 0; j.safe = j.human ? 1.9 : 1.0; j.own = r; j.p = { x: r.p.x, y: r.p.y + 1, z: r.p.z }; j.v = { x: r.v.x * .55 + (kick?.x || rand(-4, 4)), y: 9 + rand(3), z: r.v.z * .55 + (kick?.z || rand(-4, 4)) }; j.ang = { x: 0, y: r.yaw, z: 0 }; j.spin = { x: rand(6, 11), y: rand(-4, 4), z: rand(-5, 5) }; j.ammo = 3; j.grip = 0; j.struggle = 0; j.ai.side = null;
-      if (by && by !== j) by.yanks++; this.emit('unseat', { j, by, why, p: j.p }); if (this.overtime && this.mode !== 'race') this.out(j, by, why);
+      if (by && by !== j) by.yanks++; this.emit('unseat', { j, by, why, p: j.p }); if (this.overtime) this.out(j, by, why);
     }
     out(j, by, why) {
-      if (j.state === 'out') return; if (this.mode === 'race') { j.state = 'tumble'; j.tum = 0; j.safe = 1.6; j.v.y = 11; j.spin = { x: 9, y: 2, z: 3 }; this.cut(j.cab.F); this.emit('flat', { j, by, p: j.p }); return; }
+      if (j.state === 'out') return; if (this.mode !== 'elimination') { j.state = 'tumble'; j.tum = 0; j.safe = 1.6; j.v.y = 11; j.spin = { x: 9, y: 2, z: 3 }; this.cut(j.cab.F); this.emit('flat', { j, by, p: j.p }); return; }
       const left = this.alive.length; if (left <= 1) return; j.place = left; j.state = 'out'; j.outT = 0; j.outBy = by; j.v = { x: j.v.x * .3, y: 46, z: j.v.z * .3 }; j.spin = { x: 14, y: 6, z: 9 }; for (const c of [...this.cables]) if (c.owner === j || c.b.ref === j || c.a.ref === j) this.cut(c);
       if (by && by !== j) by.kos++; this.emit('out', { j, by, why, p: j.p, left: left - 1 });
       if (left === 2) { this.phase = 'over'; this.winner = this.alive[0]; this.winner.place = 1; this.emit('over', { j: this.winner }); }
@@ -107,17 +112,18 @@
     boom(p, by, why = 'BLOWN UP') {
       this.emit('boom', { p: { ...p } });
       for (const j of this.jockeys) { if (j.state === 'out') continue; const q = j.rocket ? j.rocket.p : j.p, d = dist2(p, q); if (d > 10) continue; const k = 1 - d / 10, nx = (q.x - p.x) / (d || 1), nz = (q.z - p.z) / (d || 1); if (j.rocket) { j.rocket.v.x += nx * k * 16; j.rocket.v.z += nz * k * 16; this.hurt(j, 95 * k, by, why); } else if (d < 4.6 && j.safe <= 0 && j.roll <= 0) this.out(j, by, why); else this.trip(j, nx * 14, nz * 14); }
+      const B = this.ball; if (B && dist2(B.p, p) < 14) { const d = dist2(B.p, p) || 1, k = 1 - d / 14; B.v.x += (B.p.x - p.x) / d * k * 30; B.v.z += (B.p.z - p.z) / d * k * 30; B.v.y += 11 * k; }
       for (const d of [...this.drums]) if (dist2(d.p, p) < 8 && !d.gone) { d.fuse = d.fuse || rand(.1, .3); d.by = by; }
     }
     trip(j, vx, vz) { if (j.state !== 'foot') return; j.state = 'tumble'; j.tum = .35; j.v.x += vx; j.v.z += vz; j.v.y = 6; j.spin = { x: 8, y: 1, z: 2 }; j.safe = Math.max(j.safe, .35); this.cut(j.cab.F); }
-    wreck(r, by) { const i = this.rockets.indexOf(r); if (i < 0) return; this.rockets.splice(i, 1); for (const c of [...this.cables]) if (c.b.ref === r || c.a.ref === r) this.cut(c); this.boom(r.p, by); this.emit('gone', { r }); if (this.rockets.length + this.queue.length < this.alive.length) this.queue.push({ t: this.t + (this.mode === 'race' ? 2 : 4.5), st: r.st }); }
+    wreck(r, by) { const i = this.rockets.indexOf(r); if (i < 0) return; this.rockets.splice(i, 1); for (const c of [...this.cables]) if (c.b.ref === r || c.a.ref === r) this.cut(c); this.boom(r.p, by); this.emit('gone', { r }); if (this.rockets.length + this.queue.length < this.alive.length) this.queue.push({ t: this.t + (this.mode === 'elimination' ? 4.5 : 2), st: r.st }); }
 
     // ---- One tick ------------------------------------------------------------------
     step(dt) {
       this.t += dt;
       if (this.phase === 'count') { const a = Math.ceil(this.count); this.count -= dt; const b = Math.ceil(this.count); if (b !== a && b > 0) this.emit('count', { n: b }); if (this.count <= 0) { this.phase = 'play'; this.emit('go', {}); } }
       const live = this.phase !== 'count'; if (this.phase === 'play') this.clock += dt;
-      if (live && this.mode !== 'race' && !this.overtime && this.clock > this.limit) { this.overtime = true; this.emit('overtime', {}); }
+      if (live && this.mode === 'elimination' && !this.overtime && this.clock > this.limit) { this.overtime = true; this.emit('overtime', {}); }
       for (const j of this.jockeys) {
         for (const k of ['L', 'R', 'F']) j.cd[k] = Math.max(0, j.cd[k] - dt); j.safe -= dt; j.hurtT += dt; j.rollCd -= dt; j.mountT -= dt; j.kick = Math.max(0, (j.kick || 0) - dt);
         if (!j.human && live && j.state !== 'out') BS.think(this, j, dt); if (!live) { j.ctl = { steer: 0, thr: 0, mx: 0, mz: 0 }; }
@@ -129,11 +135,11 @@
       for (let k = 0; k < 3; k++) for (const c of this.cables) this.pull(c, dt, k === 0);
       if (live) this.bump(dt);
       for (let i = this.queue.length - 1; i >= 0; i--) if (this.t > this.queue[i].t) this.supply(this.queue.splice(i, 1)[0].st);
-      if (this.mode === 'race') this.race(dt);
+      if (this.mode === 'race') this.race(dt); if (this.ball) this.ballStep(dt); if (this.mode !== 'elimination') for (const j of this.jockeys) this.stranded(j, dt);
     }
     supply(st) {
-      let at = this.arena.open(4); const need = this.jockeys.find(j => j.state === 'foot' && this.mode === 'race'); if (need) { const p = { x: need.p.x + rand(-4, 4), z: need.p.z + rand(-4, 4) }; this.arena.resolve(p, 3, 1); at = p; }
-      const r = this.addRocket(at.x, at.z, Math.random() * 6, st); if (need) { const c = this.cps()[need.cp % 7]; r.yaw = Math.atan2(c.x - at.x, c.z - at.z); } r.p.y += 60; r.drop = true; r.v.y = -10; this.emit('drop', { r });
+      let at = this.arena.open(4); const need = this.jockeys.find(j => j.state === 'foot' && this.mode !== 'elimination'); if (need) { const p = { x: need.p.x + rand(-4, 4), z: need.p.z + rand(-4, 4) }; this.arena.resolve(p, 3, 1); at = p; }
+      const r = this.addRocket(at.x, at.z, Math.random() * 6, st); if (need) { const c = this.ball ? this.ball.p : this.cps()[need.cp % 7]; r.yaw = Math.atan2(c.x - at.x, c.z - at.z); } r.p.y += 60; r.drop = true; r.v.y = -10; this.emit('drop', { r });
     }
 
     ride(j, dt, live) {
@@ -143,7 +149,7 @@
       if (live) for (const s of ['L', 'R']) { // hold to hang on, let go to let go
         const held = !!c[s], cb = j.cab[s]; if (held && !j.was[s] && !cb && j.cd[s] <= 0) this.fire(j, s, this.alongside(j, s)); if (!held && cb && cb.state !== 'back') this.cut(cb); j.was[s] = held;
       }
-      if (c.act) { c.act = false; if (!this.hitch(j)) { const cb = [j.cab.L, j.cab.R].find(q => q && q.state === 'on' && q.b.kind === 'jockey'); if (cb && j.boost > .22) { j.boost -= .22; cb.len = Math.max(4, cb.len - 6); cb.wob = 1; this.emit('yank', { j, p: cb.pb }); if (cb.b.ref.rocket) this.hurt(cb.b.ref, 32, j, 'YANKED'); } } }
+      if (c.act) { c.act = false; if (!this.hitch(j)) { const hv = [j.cab.L, j.cab.R].find(q => q && q.state === 'on' && q.b.kind === 'ball'); if (hv && j.boost > .22) { j.boost -= .22; hv.wob = 1; this.heave(j, hv); } const cb = [j.cab.L, j.cab.R].find(q => q && q.state === 'on' && q.b.kind === 'jockey'); if (cb && j.boost > .22) { j.boost -= .22; cb.len = Math.max(4, cb.len - 6); cb.wob = 1; this.emit('yank', { j, p: cb.pb }); if (cb.b.ref.rocket) this.hurt(cb.b.ref, 32, j, 'YANKED'); } } }
       j.p = { ...r.p }; j.v = { ...r.v }; j.yaw = r.yaw;
     }
     fly(r, dt, live) {
@@ -204,19 +210,19 @@
         if (T) { const nx = T.make(); q = nx.kind === 'post' ? T : this.at(nx, vec(), c); if (nx.kind === 'jockey' && nx.ref.state === 'out') { c.tgt = null; c.dir = c.dir || { x: 0, y: 0, z: 1 }; return; } }
         if (q) { const dx = q.x - c.b.x, dy = q.y - c.b.y, dz = q.z - c.b.z, d = Math.hypot(dx, dy, dz); if (d <= sp + .6) return this.grab(c, T.make()); c.b.x += dx / d * sp; c.b.y += dy / d * sp; c.b.z += dz / d * sp; }
         else { let D = c.dir; if (!D) { const r = c.owner.rocket, s = c.side === 'L' ? 1 : -1; D = c.dir = r ? { x: Math.cos(r.yaw) * s * .85 + Math.sin(r.yaw) * .5, y: .04, z: -Math.sin(r.yaw) * s * .85 + Math.cos(r.yaw) * .5 } : { x: 0, y: 0, z: 1 }; }
-          c.b.x += D.x * sp; c.b.y += D.y * sp; c.b.z += D.z * sp; const near = foot && this.jockeys.find(k => k !== c.owner && k.state !== 'out' && Math.hypot((k.rocket?.p || k.p).x - c.b.x, (k.rocket?.p || k.p).z - c.b.z) < 2.4); if (near) return this.grab(c, { kind: 'jockey', ref: near }); }
+          c.b.x += D.x * sp; c.b.y += D.y * sp; c.b.z += D.z * sp; const near = foot && this.jockeys.find(k => this.foe(k, c.owner) && k.state !== 'out' && Math.hypot((k.rocket?.p || k.p).x - c.b.x, (k.rocket?.p || k.p).z - c.b.z) < 2.4); if (near) return this.grab(c, { kind: 'jockey', ref: near }); }
         this.at(c.b, c.pb, c); if (dist2(c.pa, c.pb) > REACH + 6 || c.t > .8) { this.emit('miss', { j: c.owner, side: c.side }); this.cut(c); } return;
       }
       this.at(c.b, c.pb, c); const o = c.owner, d = dist2(c.pa, c.pb);
-      if (c.life !== undefined) { c.life -= dt; if (c.life <= 0) return this.cut(c, true); const moves = c.a.kind !== 'post' || c.b.kind !== 'post'; if (moves) { c.len = Math.max(3, c.len - 11 * dt); if (c.taut) for (const e of [c.a, c.b]) if (e.kind === 'jockey' && e.ref.rocket && this.cables.includes(c)) this.hurt(e.ref, 42 * dt, o, 'HITCHED'); } }
+      if (c.life !== undefined) { c.life -= dt; if (c.life <= 0) return this.cut(c, true); const moves = c.a.kind !== 'post' || c.b.kind !== 'post'; if (moves) { c.len = Math.max(c.a.kind === 'ball' || c.b.kind === 'ball' ? 4.6 : 3, c.len - 11 * dt); if (c.taut) for (const e of [c.a, c.b]) if (e.kind === 'jockey' && e.ref.rocket && this.cables.includes(c)) this.hurt(e.ref, 42 * dt, o, 'HITCHED'); } }
       else if (c.side === 'F') {
-        const k = c.b.kind, r = c.b.ref; let reel = 0; if (k === 'rocket') reel = 30; else if (k === 'jockey') reel = r.rocket ? 9 : 24; else if (k === 'drum') reel = 12; else if (c.zip) reel = 30; c.len = Math.max(1.2, Math.min(c.len, d + .5) - reel * dt);
+        const k = c.b.kind, r = c.b.ref; let reel = 0; if (k === 'rocket') reel = 30; else if (k === 'jockey') reel = r.rocket ? 9 : 24; else if (k === 'drum') reel = 12; else if (k === 'ball') reel = 16; else if (c.zip) reel = 30; c.len = Math.max(1.2, Math.min(c.len, d + .5) - reel * dt);
         if (k === 'rocket' && d < 3 && !r.rider) return this.seat(o, r);
         if (k === 'jockey' && r.rocket && d < 3.2 && o.state === 'foot') { const rk = r.rocket; this.unseat(r, o, 'HIJACKED', { x: rand(-9, 9), z: rand(-9, 9) }); if (o.state === 'foot') { this.seat(o, rk); this.emit('hijack', { j: o, by: r }); } return; }
-        if ((k === 'post' && c.zip && d < 3) || (k === 'jockey' && !r.rocket && d < 2.6) || (k === 'drum' && d < 3) || c.t > 9) return this.cut(c);
+        if ((k === 'post' && c.zip && d < 3) || (k === 'jockey' && !r.rocket && d < 2.6) || (k === 'drum' && d < 3) || (k === 'ball' && d < 5) || c.t > 9) return this.cut(c);
         if (o.state !== 'foot') return this.cut(c);
       } else { // from the saddle
-        const hard = o.ctl.steer ? 4 : 3; c.len = Math.max(c.b.kind === 'post' ? 7 : 5, c.len - hard * dt); if (c.b.kind === 'jockey' && c.b.ref.state === 'out') return this.cut(c);
+        const hard = o.ctl.steer ? 4 : 3; c.len = Math.max({ post: 7, ball: 7.5 }[c.b.kind] || 5, c.len - hard * dt); if (c.b.kind === 'jockey' && c.b.ref.state === 'out') return this.cut(c);
       }
       if (d > 64) return this.cut(c, true); this.trips(c);
     }
@@ -237,7 +243,7 @@
     trips(c) { // a taut cable at head height clears saddles
       if (c.state !== 'on') return; const a = c.pa, b = c.pb, dx = b.x - a.x, dz = b.z - a.z, L2 = dx * dx + dz * dz; if (L2 < 9) return;
       for (const j of this.jockeys) {
-        if (j.state === 'out' || j.state === 'tumble' || j === c.owner || c.a.ref === j || c.b.ref === j || j.safe > 0) { c.cross.delete(j.id); continue; }
+        if (j.state === 'out' || j.state === 'tumble' || !this.foe(j, c.owner) || c.a.ref === j || c.b.ref === j || j.safe > 0) { c.cross.delete(j.id); continue; }
         const q = j.rocket ? j.rocket.p : j.p, u = ((q.x - a.x) * dx + (q.z - a.z) * dz) / L2, s = Math.sign((q.x - a.x) * dz - (q.z - a.z) * dx), was = c.cross.get(j.id); c.cross.set(j.id, u > .05 && u < .95 ? s : 0);
         if (!was || !s || was === s || u < .05 || u > .95) continue; const y = a.y + (b.y - a.y) * u - q.y; if (j.rocket ? y > 3 || y < -.9 : j.roll > 0 || y > 2.6) continue;
         const L = Math.sqrt(L2), A = this.body(c.a), B = this.body(c.b), wx = lerp(A ? A.v.x : 0, B ? B.v.x : 0, u), wz = lerp(A ? A.v.z : 0, B ? B.v.z : 0, u), v = j.rocket ? j.rocket.v : j.v, rel = Math.abs(((v.x - wx) * dz - (v.z - wz) * dx) / L); if (rel < 8) continue;
@@ -260,7 +266,7 @@
         if (j.state !== 'foot' && j.state !== 'tumble') continue; const cb = j.cab.F;
         for (const r of R) {
           if (r.drop || (j.own === r && j.safe > -1.2) || (cb && cb.b.ref && (cb.b.ref === r || cb.b.ref === r.rider))) continue; const sp = Math.hypot(r.v.x - j.v.x, r.v.z - j.v.z); if (sp < 10 || Math.abs(r.p.y - j.p.y - .9) > 1.9) continue; let hit = false; for (const [x, z] of ends(r)) if (Math.hypot(x - j.p.x, z - j.p.z) < 1.5) hit = true; if (!hit) continue;
-          if (j.roll > 0) { if (j.dodged !== r) { j.dodged = r; this.emit('dodge', { j, p: j.p }); } continue; } if (j.safe > 0) continue; this.out(j, r.rider || r.last, 'RUN OVER'); break;
+          if (j.roll > 0) { if (j.dodged !== r) { j.dodged = r; this.emit('dodge', { j, p: j.p }); } continue; } if (j.safe > 0 || (r.rider && !this.foe(j, r.rider))) continue; this.out(j, r.rider || r.last, 'RUN OVER'); break;
         }
       }
       for (const d of [...this.drums]) for (const r of R) if (!r.drop && dist2(d.p, r.p) < 2.3 && Math.abs(d.p.y - r.p.y) < 2) { const sp = Math.hypot(r.v.x - d.v.x, r.v.z - d.v.z); if (sp > 14) { d.by = r.rider || r.last; const owner = this.cables.find(c => c.b.ref === d); if (owner && r.rider !== owner.owner) d.by = owner.owner; this.blow(d); break; } const n = dist2(d.p, r.p) || 1; d.v.x += (d.p.x - r.p.x) / n * 6; d.v.z += (d.p.z - r.p.z) / n * 6; }
@@ -272,11 +278,13 @@
       const cps = this.cps(), N = cps.length;
       for (const j of this.jockeys) {
         if (j.done) continue; const p = j.rocket ? j.rocket.p : j.p, c = cps[j.cp % N], pr = cps[(j.cp + N - 1) % N], d = dist2(p, c), seg = dist2(c, pr); j.prog = j.cp + clamp(1 - d / seg, -.9, .99); if (c.line ? p.x > c.x && p.x < c.x + 45 && Math.abs(p.z - c.z) < 16 : d < 20) { j.cp++; if (j.cp % N === 0) { j.lap++; const time = this.clock - (j.lapAt || 0); j.lapAt = this.clock; j.best = Math.min(j.best || 1e9, time); this.emit('lap', { j, time }); if (j.lap >= this.laps) { j.done = true; j.time = this.clock; j.place = ++this.finished; this.emit('finish', { j }); if (this.phase !== 'over' && (j.human || this.finished >= this.jockeys.length - 1)) { this.phase = 'over'; this.winner = this.jockeys.find(q => q.place === 1); this.emit('over', { j: this.winner }); } } } }
-        if (j.state === 'foot') { j.footT = (j.footT || 0) + dt; if (j.footT > 5 && !this.queue.length && !this.rockets.some(r => !r.rider && dist2(r.p, j.p) < 34)) { j.footT = 0; const idle = this.rockets.findIndex(r => !r.rider && !r.drop); if (this.rockets.length > this.jockeys.length + 2 && idle >= 0) { this.emit('gone', { r: this.rockets[idle] }); this.rockets.splice(idle, 1); } this.supply(j.st); } } else j.footT = 0;
       }
       const lead = Math.max(...this.jockeys.map(j => j.prog)), me = this.player ? this.player.prog : lead; for (const j of this.jockeys) if (!j.human) j.pace = clamp(1 - (j.prog - me) * .035, .88, 1.1); // mild rubber band
     }
-    standing() { return [...this.jockeys].sort((a, b) => this.mode === 'race' ? (a.place || 99) - (b.place || 99) || b.prog - a.prog : (a.place || 0) - (b.place || 0) || b.kos - a.kos); }
+    stranded(j, dt) { // nobody is out in this mode, so send a rocket to anyone left without one
+      if (j.state === 'foot') { j.footT = (j.footT || 0) + dt; if (j.footT > 5 && !this.queue.length && !this.rockets.some(r => !r.rider && dist2(r.p, j.p) < 34)) { j.footT = 0; const idle = this.rockets.findIndex(r => !r.rider && !r.drop); if (this.rockets.length > this.jockeys.length + 2 && idle >= 0) { this.emit('gone', { r: this.rockets[idle] }); this.rockets.splice(idle, 1); } this.supply(j.st); } } else j.footT = 0;
+    }
+    standing() { return [...this.jockeys].sort((a, b) => this.ball ? b.goals - a.goals || b.yanks - a.yanks : this.mode === 'race' ? (a.place || 99) - (b.place || 99) || b.prog - a.prog : (a.place || 0) - (b.place || 0) || b.kos - a.kos); }
   }
 
   // ---- Everyone else -------------------------------------------------------------------------
@@ -296,21 +304,22 @@
   function drive(sim, j, sk) {
     const ai = j.ai, c = j.ctl, r = j.rocket, sp = flat(r.v), race = sim.mode === 'race'; let goal;
     if (race) { const P = sim.arena.path; if (ai.wp === undefined) ai.wp = 0; const cur = j.cp % 7; if (cur === 6) goal = { x: sim.arena.startAt.x + 30, z: sim.arena.startAt.z + ai.lane }; else { const e = P[cur * 2], x = P[cur * 2 + 1], corner = sim.arena.corners[cur]; goal = dist2(r.p, corner) > 24 ? { x: e.x + (Math.abs(e.z - corner.z) > 1 ? ai.lane : 0), z: e.z + (Math.abs(e.x - corner.x) > 1 ? ai.lane : 0) } : x; if (dist2(r.p, corner) < 21) goal = x; } }
-    else {
+    else if (!(goal = sim.ball && sim.chase(j, sk))) {
       const bad = !ai.tgt || ai.tgt.state === 'out' || ai.tt <= 0;
       if (bad) { // someone on foot is a gift; the player only gets so many hunters at once
         const on = sim.player ? sim.jockeys.filter(k => k !== j && k.state === 'ride' && k.ai.tgt === sim.player).length : 0; let best = null, bs = 1e9;
-        for (const k of sim.jockeys) { if (k === j || k.state === 'out') continue; const p = k.rocket ? k.rocket.p : k.p; let s = dist2(r.p, p) * rand(.7, 1.3) - (k.rocket ? 0 : 26 * sk) - (100 - k.grip) * .12; if (k.human && on >= [1, 2, 4][sim.skill]) s += 90; if (s < bs) { bs = s; best = k; } } ai.tgt = best; ai.tt = rand(1.6, 4);
+        for (const k of sim.jockeys) { if (!sim.foe(j, k) || k.state === 'out') continue; const p = k.rocket ? k.rocket.p : k.p; let s = (dist2(r.p, p) + (sim.ball ? dist2(sim.ball.p, p) * .6 : 0)) * rand(.7, 1.3) - (k.rocket ? 0 : 26 * sk) - (100 - k.grip) * .12; if (k.human && on >= (sim.ball ? 1 : [1, 2, 4][sim.skill])) s += 90; if (s < bs) { bs = s; best = k; } } ai.tgt = best; ai.tt = rand(1.6, 4);
       }
       const k = ai.tgt; if (!k) { goal = { x: 0, z: 0 }; } else { const p = k.rocket ? k.rocket.p : k.p, v = k.rocket ? k.rocket.v : k.v, d = dist2(r.p, p), lead = clamp(d / Math.max(sp, 14), 0, 1.3) * (.4 + sk * .6), side = k.rocket && d < 30 ? 5.5 * Math.sign(ai.lane || 1) : 0; goal = { x: p.x + v.x * lead + Math.cos(r.yaw) * side, z: p.z + v.z * lead - Math.sin(r.yaw) * side }; }
     }
     const to = race ? goal : route(sim, r.p, goal), want = Math.atan2(to.x - r.p.x, to.z - r.p.z), [dir, ahead] = feel(sim, r.p, r.yaw, want, clamp(sp * 1.15, 16, 44), 1.7, r.p.y), diff = angDiff(r.yaw, dir), off = angDiff(r.yaw, want);
-    c.steer = clamp(-diff * 2.6, -1, 1); c.thr = ahead < sp * .55 ? -1 : Math.abs(off) > 1.1 ? -.3 : 1; c.boost = Math.abs(off) < .22 && ahead > 38 && j.boost > (ai.go ? .05 : .55) && Math.random() < .3 + sk; ai.go = c.boost;
+    c.steer = clamp(-diff * 2.6, -1, 1); c.thr = ahead < sp * .55 || (ai.slow && sim.ball) ? -1 : Math.abs(off) > 1.1 ? -.3 : 1; c.boost = Math.abs(off) < .22 && ahead > 38 && j.boost > (ai.go ? .05 : .55) && Math.random() < .3 + sk && !(sim.ball && ai.slow); ai.go = c.boost;
+    if (sim.ball && !ai.side) sim.lasso(j, sk);
     if (!ai.side && Math.random() < .25 + sk * .5) { // reach for a cable: corners first, then rivals
-      const s = off > 0 ? 'L' : 'R'; if (Math.abs(off) > .75 && sp > 18) { const T = sim.alongside(j, s, 26); if (T && !T.ref.st) { ai.side = s; ai.hold = clamp(Math.abs(off) / (sp / Math.max(T.d, 7)) * .92, .25, 2.2); ai.fired = false; } }
+      const s = off > 0 ? 'L' : 'R'; if (Math.abs(off) > .75 && sp > 18) { const T = sim.alongside(j, s, 26); if (T && !T.ref.st && !T.ref.ball) { ai.side = s; ai.hold = clamp(Math.abs(off) / (sp / Math.max(T.d, 7)) * .92, .25, 2.2); ai.fired = false; } }
       else if (Math.random() < (race ? .06 : .3) * sk) for (const q of BS.shuffle(['L', 'R'])) { const T = sim.alongside(j, q, 27); if (T && T.ref.st && T.ref.name && !(T.ref.human && Math.random() > .35 + sk * .5)) { ai.side = q; ai.hold = rand(.9, 2.1); ai.fired = false; break; } }
     }
-    const cb = ai.side && j.cab[ai.side]; if (cb && cb.state === 'on') { if (cb.b.kind === 'post') { if (Math.abs(off) < .3 || ahead < 7) ai.hold = 0; } else { c.steer = ai.side === 'L' ? .75 : -.75; if (ahead < 16) c.steer = clamp(-diff * 2.6, -1, 1); if (Math.random() < .10 * sk) c.act = true; if (!cb.b.ref.rocket && cb.t > 1.6 + sk) ai.hold = 0; } } hands(sim, j);
+    const cb = ai.side && j.cab[ai.side]; if (cb && cb.state === 'on') { if (cb.b.kind === 'post') { if (Math.abs(off) < .3 || ahead < 7) ai.hold = 0; } else if (cb.b.kind === 'ball') sim.towing(j); else { c.steer = ai.side === 'L' ? .75 : -.75; if (ahead < 16) c.steer = clamp(-diff * 2.6, -1, 1); if (Math.random() < .10 * sk) c.act = true; if (!cb.b.ref.rocket && cb.t > 1.6 + sk) ai.hold = 0; } } hands(sim, j);
   }
   function onFoot(sim, j, sk) {
     const ai = j.ai, c = j.ctl; let best = null, bs = 1e9; for (const r of sim.rockets) { if (r.rider || r.drop && r.p.y > 30) continue; const d = dist2(r.p, j.p); if (d < bs) { bs = d; best = r; } }
@@ -321,7 +330,7 @@
     c.mx = mx; c.mz = mz; const cb = j.cab.F; if (cb) { if (cb.state === 'on' && cb.b.kind === 'post') cb.t > .2 && (c.act = true); return; } if (!j.ammo || j.cd.F > 0 || (ai.shot = (ai.shot ?? rand(.4, 1.2)) - .1) > 0) return;
     const shoot = T => { j.aim = Math.atan2(T.x - j.p.x, T.z - j.p.z); j.aimP = .03; c.tgt = Math.random() < .35 + sk * .6 ? T : null; if (!c.tgt) j.aim += rand(-.25, .25); c.fire = true; ai.shot = rand(.5, 1.7 - sk * .6); };
     if (best && bs > 9 && bs < 40 && best.wild <= 0 && !best.drop && sim.arena.sees(j.p, best.p)) return shoot({ x: best.p.x, y: best.p.y, z: best.p.z, make: () => ({ kind: 'rocket', ref: best }), ref: best });
-    const prey = sim.jockeys.filter(k => k !== j && k.state === 'ride' && dist2(k.rocket.p, j.p) < 27 && sim.arena.sees(j.p, k.rocket.p)).sort((a, b) => dist2(a.rocket.p, j.p) - dist2(b.rocket.p, j.p))[0]; if (prey && !(prey.human && Math.random() > .3 + sk * .5)) shoot({ x: prey.rocket.p.x, y: prey.rocket.p.y + 1, z: prey.rocket.p.z, make: () => ({ kind: 'jockey', ref: prey }), ref: prey });
+    const prey = sim.jockeys.filter(k => sim.foe(j, k) && k.state === 'ride' && dist2(k.rocket.p, j.p) < 27 && sim.arena.sees(j.p, k.rocket.p)).sort((a, b) => dist2(a.rocket.p, j.p) - dist2(b.rocket.p, j.p))[0]; if (prey && !(prey.human && Math.random() > .3 + sk * .5)) shoot({ x: prey.rocket.p.x, y: prey.rocket.p.y + 1, z: prey.rocket.p.z, make: () => ({ kind: 'jockey', ref: prey }), ref: prey });
   }
   BS.Sim = Sim; BS.FULL = FULL; BS.CABLE = { LEFT, RIGHT, FOOTC, WIRE };
 })();

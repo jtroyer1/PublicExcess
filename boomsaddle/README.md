@@ -8,6 +8,7 @@ mid-nineties, with its own name, riders, arenas and music. Every model is built 
 | | |
 |---|---|
 | ![Neon Block](docs/neon.jpg) | ![Buzzard Basin](docs/basin.jpg) |
+| ![Ball mode at the drive-in](docs/ball.jpg) | |
 
 ## Play
 
@@ -18,7 +19,7 @@ Open `index.html` in a browser. Nothing to install or build, and it works offlin
 | W A S D | Steer, faster, slower | Run |
 | Q or left click | Left cable (hold) | Fire a hook |
 | E or right click | Right cable (hold) | Fire a hook |
-| Space | One rival hooked: yank. Both cables hooked: tie the two together | Dive. On a wire: zip along it. Being dragged: mash to break free |
+| Space | One rival hooked: yank. Both cables hooked: tie the two together. Ball hooked: heave it where your nose points | Dive. On a wire: zip along it. Being dragged: mash to break free |
 | Shift | Boost | |
 | Esc, F, R | Pause, full screen, ride again once you are out | |
 
@@ -31,10 +32,13 @@ Gamepad: LB/RB cables and hooks, triggers for speed, A yank or dive, X boost, ri
   leave a trip wire. Get run over, blown up or dragged too far on foot and you are out.
 - After a couple of minutes it is sudden death: lose your seat and you are out.
 - **Race** is four laps of Neon Block. Being flattened only costs you time.
+- **Ball** is five a side at the drive-in, Grape against Lime. Ram the giant jawbreaker, or hook it and tow it, into the other
+  team's goal. First to five, or most goals in three minutes; level scores go to a golden goal. Nobody is ever out, team-mates
+  cannot hurt each other, and a stolen rocket turns your team's colour.
 
 | Arena | Riders | |
 |---|---|---|
-| Sundown Drive-In | 10 | Flat, open, full of speaker posts |
+| Sundown Drive-In | 10 | Flat, open, full of speaker posts: elimination or ball |
 | Neon Block | 8 | City blocks: street race or elimination |
 | Buzzard Basin | 24 | Rolling ground, free-for-all |
 
@@ -43,6 +47,7 @@ Gamepad: LB/RB cables and hooks, triggers for speed, A yank or dive, X boost, ri
 | | |
 |---|---|
 | `js/sim.js` | the rules, physics, cables and rivals; no drawing |
+| `js/ball.js` | ball mode: the ball, goals, kickoffs and team play |
 | `js/arenas.js` | the three arenas and their colliders |
 | `js/kit.js` | rockets, riders, poses, effects |
 | `js/render.js` | cel shading and ink lines |
@@ -54,5 +59,6 @@ Gamepad: LB/RB cables and hooks, triggers for speed, A yank or dive, X boost, ri
 
 ```
 node tests/soak.js 3     # bots play whole matches with no graphics
-node tests/play.js       # real keys and mouse check every cable trick (needs Playwright)
+node tests/soak.js 8 ball  # just one arena or mode
+node tests/play.js       # real keys and mouse check every cable trick (needs Playwright); add main or ball for one half
 ```

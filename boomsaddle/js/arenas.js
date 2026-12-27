@@ -88,24 +88,41 @@
     }
   }
 
+  // Lines, goals and nets for ball mode. Each goal wears the colour of the team defending it.
+  function pitch(a) {
+    const { b, g } = a, L = '#fff1d6', X = 96, W = BS.BALL.MOUTH; a.goals = [{ x: -X, side: -1, team: 0 }, { x: X, side: 1, team: 1 }];
+    a.paint(.7, 148, L, 0, 0); a.g.add(new T.RingGeometry(16, 16.8, 48), L, { p: [0, .035, 0], r: [-Math.PI / 2, 0, 0], id: GID }); a.g.add(new T.CircleGeometry(1.4, 20), L, { p: [0, .035, 0], r: [-Math.PI / 2, 0, 0], id: GID });
+    for (const { x, side: s, team } of a.goals) {
+      const { c, d, name, text } = BS.TEAMS[team], deep = 8, H = BS.BALL.BAR + .6;
+      g.box(deep, .02, W * 2, c, { p: [x + s * deep / 2, .03, 0], id: GID }); a.paint(.8, W * 2, L, x, 0, 0, .045); a.paint(.6, 60, L, x - s * 20, 0); for (const z of [-30, 30]) a.paint(20, .6, L, x - s * 10, z);
+      for (const z of [-W - .9, W + .9]) { b.cyl(.85, .95, H, c, { p: [x, H / 2, z], seg: 12 }); for (const y of [2.4, 5, 7.6]) b.cyl(.98, .98, .7, L, { p: [x, y, z], seg: 12 }); b.ball(1.15, d, { p: [x, H + .7, z] }); a.circle(x, z, .95, H); }
+      b.cyl(.6, .6, W * 2 + 1.8, c, { p: [x, H, 0], r: [Math.PI / 2, 0, 0], seg: 10 });
+      for (const z of [-W - .9, W + .9]) { a.box(x + s * (deep / 2 + .4), z, deep / 2, .3, 0, H); for (let y = 1; y < H; y += 1.6) b.box(deep, .1, .1, L, { p: [x + s * deep / 2, y, z], id: .7, glow: .5 }); for (let q = 1; q < deep; q += 1.6) b.box(.1, H, .1, L, { p: [x + s * q, H / 2, z], id: .7, glow: .5 }); }
+      for (let y = 1; y < H; y += 1.6) b.box(.1, .1, W * 2 + 1.8, L, { p: [x + s * deep, y, 0], id: .7, glow: .5 }); for (let z = -W; z <= W; z += 1.6) b.box(.1, H, .1, L, { p: [x + s * deep, H / 2, z], id: .7, glow: .5 });
+      a.put(sign(name.toUpperCase(), 13, 3.6, '#2b1036', text, { k: 40 }), x - s * .3, H + 2.6, 0, -s * Math.PI / 2);
+    }
+  }
+
   // ---- 1. Sundown Drive-In: flat, open, full of posts -------------------------
-  function driveIn() {
+  function driveIn(mode) {
+    const ball = mode === 'ball';
     const a = new Arena({
       id: 'drivein', name: 'Sundown Drive-In', riders: 10, hx: 104, hz: 76, song: 0, dust: ['#f7b58a', '#ffd3a6', '#e98f73'],
       look: { lit: '#fff4e0', shade: '#a06aa8', fog: '#ff9d73', fogR: [130, 460], g1: '#fff', top: '#8a2f8f', mid: '#ff5d6c', low: '#ffc46b', cloud: '#ffd9a8', sunC: '#fff0a8', sunAt: [.35, .16, -1], light: [.55, .62, -.55], ink: '#2b1036', sunR: .17 },
     }, 11), { b, g } = a;
     g.box(900, .1, 900, '#e8876a', { p: [0, -.06, 0], id: GID }); g.box(208, .06, 152, '#f2a57e', { p: [0, -.02, 0], id: GID });
     // Parking arcs, painted.
-    for (let r = 0; r < 4; r++) for (let i = -9; i <= 9; i++) { const R = 60 + r * 26, t = i * 1.9 * 6 / R * 1.35, x = Math.sin(t) * R, z = -118 + Math.cos(t) * R; if (Math.abs(x) < 98 && z < 72 && z > -70) a.paint(.35, 6, '#ffe0b8', x, z, t); }
+    for (let r = 0; r < 4; r++) for (let i = -9; i <= 9; i++) { const R = 60 + r * 26, t = i * 1.9 * 6 / R * 1.35, x = Math.sin(t) * R, z = -118 + Math.cos(t) * R; if (Math.abs(x) < 98 && z < 72 && z > -70 && !(ball && Math.abs(z) < 40)) a.paint(.35, 6, '#ffe0b8', x, z, t); }
     for (let i = 0; i < 26; i++) a.g.add(new T.CircleGeometry(a.r(1.5, 5), 12), '#e39070', { p: [a.r(-98, 98), .015, a.r(-70, 70)], r: [-Math.PI / 2, 0, 0], id: GID });
     // Speaker posts: the main cable points.
     for (const [R, n, step] of [[58, 5, .44], [86, 6, .34], [114, 7, .26], [142, 7, .215], [168, 7, .185]]) for (let i = 0; i < n; i++) {
-      const t = (i - (n - 1) / 2) * step, x = Math.sin(t) * R, z = -112 + Math.cos(t) * R * .98; if (Math.abs(x) > 92 || z > 68 || Math.hypot(x, z - 6) < 21) continue;
+      const t = (i - (n - 1) / 2) * step, x = Math.sin(t) * R, z = -112 + Math.cos(t) * R * .98; if (Math.abs(x) > 92 || z > 68 || (ball ? Math.abs(z) < 15 || Math.hypot(x, z) < 24 : Math.hypot(x, z - 6) < 21)) continue;
       b.cyl(.55, .7, .5, INK, { p: [x, .25, z] }); b.cyl(.2, .2, 5.4, '#1fb8a6', { p: [x, 2.9, z], seg: 8 }); b.box(1.7, .16, .2, INK, { p: [x, 2.35, z] });
       for (const s of [1, -1]) { b.box(.55, .85, .5, '#ffd23a', { p: [x + s * .8, 2.1, z] }); b.cyl(.17, .17, .08, INK, { p: [x + s * .8, 2.15, z + .27], r: [Math.PI / 2, 0, 0] }); }
       b.add(new T.SphereGeometry(.75, 12, 6, 0, BS.TAU, 0, 1.6), '#ff5a4a', { p: [x, 5.5, z] }); b.ball(.32, '#fff6c0', { p: [x, 5.45, z], glow: 1, seg: 8 });
       a.circle(x, z, .5, 6);
     }
+    if (ball) pitch(a); else {
     // Snack bar in the middle.
     b.box(24, 5, 13, '#fff1d6', { p: [0, 2.5, 6] }); b.box(25.4, .7, 14.4, '#ff5a4a', { p: [0, 5.3, 6] }); b.box(24.2, 1.1, 13.2, '#1fb8a6', { p: [0, .55, 6] });
     for (let i = 0; i < 12; i++) for (const s of [1, -1]) b.box(2, .18, 2.6, i % 2 ? CREAM : '#ff5fa2', { p: [-11 + i * 2, 4.1, 6 + s * 7.5], r: [s * .42, 0, 0] });
@@ -115,9 +132,10 @@
     for (let i = 0; i < 6; i++) b.box(.86, 5.6, 5, i % 2 ? CREAM : '#ff3d5a', { p: [4.9 + i * .86, 8.4, 6] });
     for (let i = 0; i < 34; i++) b.add(new T.IcosahedronGeometry(a.r(.6, 1), 0), i % 4 ? '#fff6d8' : '#ffe08a', { p: [a.r(4.8, 9.4), a.r(11, 12.6), a.r(3.8, 8.2)], one: 1 });
     a.put(sign('EATS', 9, 3.2, '#2b1036', '#ffd23a'), 0, 7.4, 13); a.put(sign('EATS', 9, 3.2, '#2b1036', '#ffd23a'), 0, 7.4, -1, Math.PI);
+    }
     // Parked cars.
     const cc = ['#1fb8a6', '#ff5fa2', '#ffd23a', '#5a7be0', '#f2385a', '#8bc34a'];
-    [[-62, 28, .5], [-56, 30, .45], [58, -8, -.4], [64, -11, -.45], [-34, -34, .2], [36, -44, -.2], [44, 46, 2.7], [-28, 56, .1], [-78, -28, .9], [80, 34, -1], [12, 48, 1.7]].forEach(([x, z, r], i) => a.car(x, z, r, cc[i % 6]));
+    [[-62, 28, .5], [-56, 30, .45], [58, -8, -.4], [64, -11, -.45], [-34, -34, .2], [36, -44, -.2], [44, 46, 2.7], [-28, 56, .1], [-78, -28, .9], [80, 34, -1], [12, 48, 1.7]].filter(([, z]) => !ball || Math.abs(z) > 48).forEach(([x, z, r], i) => a.car(x, z, r, cc[i % 6]));
     // Fence, light strings and stands.
     for (const s of [1, -1]) { b.box(209, 1.5, .6, '#fff1d6', { p: [0, .9, s * 76.6] }); b.box(209, .4, .8, '#ff5a4a', { p: [0, 1.75, s * 76.6] }); b.box(.6, 1.5, 154, '#fff1d6', { p: [s * 104.6, .9, 0] }); b.box(.8, .4, 154, '#ff5a4a', { p: [s * 104.6, 1.75, 0] }); }
     const poles = []; for (let x = -96; x <= 96; x += 32) poles.push([x, 74.4], [x, -74.4]); for (let z = -48; z <= 48; z += 32) poles.push([102.4, z], [-102.4, z]);
@@ -131,7 +149,7 @@
     // Skyline of buttes and a water tower.
     for (let i = 0; i < 26; i++) { const t = i / 26 * BS.TAU + a.r(-.1, .1), R = a.r(260, 360), h = a.r(18, 62); b.cyl(a.r(14, 34), a.r(30, 52), h, i % 2 ? '#c4516a' : '#a53f72', { p: [Math.cos(t) * R, h / 2 - 1, Math.sin(t) * R], seg: 7, flat: 1, one: 1 }); }
     b.cyl(9, 9, 9, '#1fb8a6', { p: [-132, 26, -78], seg: 14 }); b.add(new T.ConeGeometry(10, 5, 14), '#ff5a4a', { p: [-132, 33, -78] }); for (const [x, z] of [[-6, -6], [6, -6], [6, 6], [-6, 6]]) b.cyl(.6, .6, 23, INK, { p: [-132 + x, 11, -78 + z] });
-    a.drumAt = [[-24, -20], [26, 26], [-50, 54], [70, 60], [-88, 10], [88, -40], [0, -58], [48, 14]];
+    a.drumAt = ball ? [[0, 40], [0, -40], [-46, -56], [46, 56]] : [[-24, -20], [26, 26], [-50, 54], [70, 60], [-88, 10], [88, -40], [0, -58], [48, 14]];
     return a.done();
   }
 
@@ -239,7 +257,7 @@
 
   BS.Arena = Arena;
   BS.arenas = {
-    drivein: { build: driveIn, name: 'Sundown Drive-In', blurb: 'Flat, fast, full of posts. 10 riders.', modes: ['elimination'], c: ['#ff7a5c', '#ffc46b'] },
+    drivein: { build: driveIn, name: 'Sundown Drive-In', blurb: 'Flat, fast, full of posts. 10 riders.', modes: ['elimination', 'ball'], c: ['#ff7a5c', '#ffc46b'] },
     neon: { build: neon, name: 'Neon Block', blurb: 'A street circuit after dark. 8 riders.', modes: ['race', 'elimination'], c: ['#7b2fd0', '#ff4f9a'] },
     basin: { build: basin, name: 'Buzzard Basin', blurb: 'Rolling ground and a 24-rider free-for-all.', modes: ['elimination'], c: ['#12a5b5', '#ffd06a'] },
   };

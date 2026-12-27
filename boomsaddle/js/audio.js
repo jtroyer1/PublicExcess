@@ -95,6 +95,9 @@
         case 'mount': if ((n = b(.8))) { this.hiss(n, t, .5, 200, 2200, .7); this.beep(n, t, .4, 60, 210, .5, 'sawtooth'); } break; case 'dry': this.beep(this.fx, t, .06, 500, 380, .25, 'square'); break; case 'strain': this.beep(this.fx, t, .08, 260, 420, .3, 'triangle'); break;
         case 'whoosh': if ((n = b(1.1))) this.hiss(n, t, .42, 1900, 320, .7, 1.4); break; case 'dodge': this.beep(this.fx, t, .12, 700, 1400, .25, 'triangle'); this.beep(this.fx, t + .09, .16, 1050, 2100, .25, 'triangle'); break;
         case 'land': if ((n = b(1))) { this.beep(n, t, .3, 130, 36, 1); this.hiss(n, t, .3, 900, 120, .7); } break; case 'count': this.beep(this.fx, t, .22, 440, 436, .4, 'square'); break; case 'go': this.beep(this.fx, t, .6, 880, 872, .4, 'square'); break;
+        case 'ballhit': if ((n = b(clamp((a.v || 20) / 26, .3, 1.3)))) { this.beep(n, t, .26, 330, 118, .9, 'triangle'); this.beep(n, t, .1, 760, 520, .3); this.hiss(n, t, .06, 2600, 700, .5); } break;
+        case 'bounce': if ((n = b(clamp((a.v || 8) / 14, .3, 1.1)))) { this.beep(n, t, .24, 150, 58, .9); this.hiss(n, t, .1, 700, 160, .4); } break;
+        case 'goal': for (const [d, l] of [[0, .16], [.2, .16], [.4, .8]]) for (const f of [349, 440, 523]) this.beep(this.fx, t + d, l, f, f * .995, .13, 'sawtooth'); break;
         case 'lap': [660, 880, 1320].forEach((f, i) => this.beep(this.fx, t + i * .08, .2, f, f, .3, 'triangle')); break; case 'overtime': for (let i = 0; i < 3; i++) this.beep(this.fx, t + i * .34, .32, 330, 660, .3, 'sawtooth'); break; case 'ui': this.beep(this.fx, t, .05, 760, 900, .2, 'triangle'); break;
         case 'win': [[64, 0], [69, .11], [73, .22], [76, .33], [81, .44]].forEach(([m, d]) => this.play(this.pluck(m, 'g'), t + d, this.lead, .9, 1, .8)); break; case 'lose': [[57, 0], [56, .22], [55, .44], [52, .7]].forEach(([m, d]) => this.play(this.pluck(m, 'g'), t + d, this.lead, .8, 1, .6)); break;
       }
