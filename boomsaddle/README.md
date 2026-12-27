@@ -1,9 +1,10 @@
 # Boomsaddle
 
-![On foot at the drive-in with a hook in a passing rider](docs/drivein.jpg)
+![Swinging round a post at the drive-in as another rider goes out](docs/drivein.jpg)
 
-Rocket riders, steel cables, last one in wins. A cel-shaded homage to the rocket-riding, rope-slinging arena games of the
-mid-nineties, with its own name, riders, arenas and music. Every model is built in code and every sound is synthesised.
+Rocket riders, steel cables, last one in wins. A homage to the rocket-riding, rope-slinging arena games of the mid-nineties,
+with its own name, riders, arenas and surf-rock tunes. Cel shaded in dirty ink, rust and smoke. Every model is built in code
+and every sound is synthesised.
 
 | | |
 |---|---|
@@ -21,6 +22,7 @@ Open `index.html` in a browser. Nothing to install or build, and it works offlin
 | E or right click | Right cable (hold) | Fire a hook |
 | Space | One rival hooked: yank. Both cables hooked: tie the two together. Ball hooked: heave it where your nose points | Dive. On a wire: zip along it. Being dragged: mash to break free |
 | Shift | Boost | |
+| Mouse wheel, C | Camera distance, also in Settings | Same |
 | Esc, F, R | Pause, full screen, ride again once you are out | |
 
 Gamepad: LB/RB cables and hooks, triggers for speed, A yank or dive, X boost, right stick aims. Touch controls appear on a phone.
@@ -28,18 +30,21 @@ Gamepad: LB/RB cables and hooks, triggers for speed, A yank or dive, X boost, ri
 ## Rules
 
 - **Elimination** is the main game. Every rider has grip. Rams, walls, cables and explosions wear it down; at zero you are off.
-- Knocked off, you have **three hooks**. Hook a rider to pull them down, an empty rocket to reel yourself aboard, or a post to
-  leave a trip wire. Get run over, blown up or dragged too far on foot and you are out.
+- Knocked off, you have **three hooks**. Hook a passing rocket to shake its rider and reel in, an empty rocket to reel
+  yourself aboard, or a post to leave a trip wire. Get run over, blown up or dragged too far on foot and you are out.
+- **Cables bite into the rocket**, not the rider: you drag the machine about and shake them loose. Point blank, or aiming high
+  on foot, they catch the rider instead, which is worth twice the tug.
+- Rockets soak up several hard knocks. An empty one smokes, then burns, then blows; one with a rider on never does.
 - After a couple of minutes it is sudden death: lose your seat and you are out.
 - **Race** is four laps of Neon Block. Being flattened only costs you time.
-- **Ball** is five a side at the drive-in, Grape against Lime. Ram the giant jawbreaker, or hook it and tow it, into the other
+- **Ball** is five a side at the drive-in, Cobalt against Sulphur. Ram the iron wrecking ball, or hook it and tow it, into the other
   team's goal. First to five, or most goals in three minutes; level scores go to a golden goal. Nobody is ever out, team-mates
   cannot hurt each other, and a stolen rocket turns your team's colour.
 
 | Arena | Riders | |
 |---|---|---|
 | Sundown Drive-In | 10 | Flat, open, full of speaker posts: elimination or ball |
-| Neon Block | 8 | City blocks: street race or elimination |
+| Neon Block | 8 | City blocks after dark: street race or elimination |
 | Buzzard Basin | 24 | Rolling ground, free-for-all |
 
 ## Where things are
@@ -50,7 +55,7 @@ Gamepad: LB/RB cables and hooks, triggers for speed, A yank or dive, X boost, ri
 | `js/ball.js` | ball mode: the ball, goals, kickoffs and team play |
 | `js/arenas.js` | the three arenas and their colliders |
 | `js/kit.js` | rockets, riders, poses, effects |
-| `js/render.js` | cel shading and ink lines |
+| `js/render.js` | cel shading, grime, ink lines, smoke |
 | `js/audio.js` | the three tunes (written as text) and all effects |
 | `js/game.js`, `js/hud.js`, `js/input.js` | running order and camera, overlay, controls |
 | `vendor/` | three.js (MIT) and two fonts (OFL) |

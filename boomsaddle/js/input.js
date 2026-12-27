@@ -10,6 +10,7 @@
       addEventListener('keyup', e => this.keys.delete(e.code)); addEventListener('blur', () => { this.keys.clear(); this.mouse.fill(false); this.onblur?.(); });
       canvas.addEventListener('mousedown', e => { if (!this.playing) return; this.kind = 'keys'; this.mouse[e.button] = true; this.edge.add('m' + e.button); if (!this.locked) this.lock(); }); addEventListener('mouseup', e => { this.mouse[e.button] = false; });
       addEventListener('mousemove', e => { if (this.locked) { this.dx += e.movementX; this.dy += e.movementY; } this.mx = e.clientX / innerWidth * 2 - 1; this.my = e.clientY / innerHeight * 2 - 1; });
+      canvas.addEventListener('wheel', e => { if (this.playing) { e.preventDefault(); this.onwheel?.(Math.sign(e.deltaY)); } }, { passive: false });
       addEventListener('contextmenu', e => { if (this.playing) e.preventDefault(); });
       document.addEventListener('pointerlockchange', () => { const was = this.locked; this.locked = document.pointerLockElement === canvas; if (was && !this.locked) this.onunlock?.(); });
       this.touch(canvas);

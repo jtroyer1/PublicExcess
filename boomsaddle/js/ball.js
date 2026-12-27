@@ -1,11 +1,11 @@
 'use strict';
-// Ball mode: two soda teams, one giant jawbreaker, a goal at each end. Adds to BS.Sim.
+// Ball mode: two crews, one iron wrecking ball, a goal at each end. Adds to BS.Sim.
 // Ram the ball, or hook it and tow it. Nobody is ever out; losing your seat only costs you time.
 (() => {
   const { clamp, rand, dist2, angDiff } = BS, flat = v => Math.hypot(v.x, v.z);
   const R = 2.7, MOUTH = 13, BAR = 9.5, TARGET = 5, LIMIT = 180, CAP = 56, G = 27;
   // Team 0 defends the goal at -x and attacks +x. c and d are the paint, text is for lettering.
-  BS.TEAMS = [{ name: 'Grape', c: '#7b3fe0', d: '#f0dcff', text: '#cfa8ff' }, { name: 'Lime', c: '#93d62a', d: '#1f5a3c', text: '#b8f24a' }];
+  BS.TEAMS = [{ name: 'Cobalt', c: '#2f78c4', d: '#c9cfd2', text: '#8fc0ea' }, { name: 'Sulphur', c: '#f0b81e', d: '#2a2624', text: '#f0c63c' }];
   BS.BALL = { R, MOUTH, BAR, TARGET };
   BS.kitOut = (st, t) => ({ ...st, a: BS.TEAMS[t].c, b: BS.TEAMS[t].d, kit: t });
   const SPOTS = [[-52, 0], [-36, -16], [-36, 16], [-62, -32], [-82, 6]], way = t => t === 0 ? 1 : -1;

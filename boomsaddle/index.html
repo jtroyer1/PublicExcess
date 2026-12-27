@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Boomsaddle</title>
-<meta name="claude:search" content="Boomsaddle is a cel-shaded 3D arcade game played in the browser. You ride a rocket, fire steel cables from either side to swing round posts and yank rivals out of the saddle, and fight on foot with a three-shot grapple when you get knocked off. Three arenas: a drive-in, a neon street circuit for racing, and a 24-rider desert free-for-all, plus a five-a-side ball mode with goals, and a surf-rock soundtrack. A rocket rodeo, vehicular combat, elimination and rocket ball game.">
+<meta name="claude:search" content="Boomsaddle is a gritty, cel-shaded 3D arcade game played in the browser, drawn in dirty ink, rust and smoke. You ride a rocket, fire steel cables from either side to swing round posts and yank rivals out of the saddle, and fight on foot with a three-shot grapple when you get knocked off. Three arenas: a drive-in, a street circuit for racing after dark, and a 24-rider desert free-for-all, plus a five-a-side ball mode with goals, and a surf-rock soundtrack. A rocket rodeo, vehicular combat, elimination and rocket ball game.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -11,7 +11,7 @@
 <canvas id="view"></canvas><canvas id="over"></canvas>
 
 <div id="hud" aria-live="off">
-  <div id="score"><b id="bigN">10</b><span id="bigL">still in</span><div id="goals"><span id="t0">Grape</span><b id="s0">0</b><b id="s1">0</b><span id="t1">Lime</span></div><em id="sub"></em></div>
+  <div id="score"><b id="bigN">10</b><span id="bigL">still in</span><div id="goals"><span id="t0">Cobalt</span><b id="s0">0</b><b id="s1">0</b><span id="t1">Sulphur</span></div><em id="sub"></em></div>
   <div id="tally"><b id="kos">0</b><span id="kosL">knockouts</span></div>
   <div id="feed"></div>
   <p id="tip" hidden></p>
@@ -25,17 +25,18 @@
   <button id="halt" aria-label="Pause"><i></i><i></i></button>
 </div>
 <div id="banner"><b></b><span></span></div>
+<p id="np" aria-live="polite"></p>
 <div id="gone" hidden><b id="goneT">Out</b><button id="redo">Ride again (R)</button><button id="watch" class="plain">Keep watching</button></div>
 <div id="stick"><i></i></div>
 <div id="pads"><button data-k="L" class="l">L</button><button data-k="R" class="r">R</button><button data-k="boost">boost</button><button data-k="act" aria-label="Yank, tie or dive">★</button></div>
 
 <main id="menu" class="panel">
-  <h1 aria-label="Boomsaddle">Boom<br>saddle</h1>
+  <h1 aria-label="Boomsaddle">Boom<wbr>saddle</h1>
   <p class="lede">Rocket riders. Steel cables. Last one in wins.</p>
   <div class="arenas" role="group" aria-label="Arena">
-    <button data-arena="drivein" class="a1"><b>Sundown Drive-In</b><span>Flat, fast, full of posts. 10 riders, or five a side.</span></button>
+    <button data-arena="drivein" class="a1"><b>Sundown Drive-In</b><span>Flat dirt, full of posts. 10 riders, or five a side.</span></button>
     <button data-arena="neon" class="a2"><b>Neon Block</b><span>City streets after dark. 8 riders.</span></button>
-    <button data-arena="basin" class="a3"><b>Buzzard Basin</b><span>Rolling hills, 24-rider free-for-all.</span></button>
+    <button data-arena="basin" class="a3"><b>Buzzard Basin</b><span>Bleached hills, 24-rider free-for-all.</span></button>
   </div>
   <div class="row"><div class="seg" role="group" aria-label="Game"><button data-mode="elimination">Elimination</button><button data-mode="race">Race</button><button data-mode="ball">Ball</button></div>
   <div class="seg" role="group" aria-label="Rivals"><button data-skill="0">Rookies</button><button data-skill="1">Pros</button><button data-skill="2">Maniacs</button></div></div>
@@ -49,13 +50,13 @@
   <p>Knock riders out of the saddle, then run them down before they find another rocket. Lose your own and you land on foot with three hooks: use them to steal a ride back.</p>
   <div class="cols">
     <div><h3>On a rocket</h3><dl>
-      <dt>A D</dt><dd>Steer</dd><dt>W S</dt><dd>Faster, slower</dd><dt>Q or left click</dt><dd>Left cable. Hold to hang on, let go to slingshot.</dd><dt>E or right click</dt><dd>Right cable</dd><dt>Space</dt><dd>One rival hooked: yank. Both cables hooked: tie the two together.</dd><dt>Shift</dt><dd>Boost. Swinging refills it.</dd></dl></div>
+      <dt>A D</dt><dd>Steer</dd><dt>W S</dt><dd>Faster, slower</dd><dt>Q or left click</dt><dd>Left cable. Hold to hang on, let go to slingshot. It bites into the rocket; only point blank does it catch the rider.</dd><dt>E or right click</dt><dd>Right cable</dd><dt>Space</dt><dd>One rival hooked: yank. Both cables hooked: tie the two together.</dd><dt>Shift</dt><dd>Boost. Swinging refills it.</dd></dl></div>
     <div><h3>On foot</h3><dl>
-      <dt>W A S D, mouse</dt><dd>Run and aim</dd><dt>Click</dt><dd>Fire a hook. A rider: yank them off. An empty rocket: reel yourself aboard. A post: leave a trip wire.</dd><dt>Space</dt><dd>Dive, which rockets pass over. On a wire: zip along it. Being dragged: mash it.</dd></dl>
+      <dt>W A S D, mouse</dt><dd>Run and aim</dd><dt>Click</dt><dd>Fire a hook. A passing rocket: reel in and take it. Up close, aim high to grab the rider instead. An empty rocket: reel yourself aboard. A post: leave a trip wire.</dd><dt>Space</dt><dd>Dive, which rockets pass over. On a wire: zip along it. Being dragged: mash it.</dd></dl>
       <h3>Gamepad</h3><dl><dt>LB RB</dt><dd>Cables and hooks</dd><dt>A, X</dt><dd>Yank or dive, boost</dd><dt>Triggers</dt><dd>Faster, slower</dd></dl></div>
   </div>
-  <p><b>Ball</b> is five a side at the drive-in. Ram the giant jawbreaker into the other team's goal, or hook it, tow it and press Space to heave it where your nose points. First to five, or most goals in three minutes. Nobody is ever out.</p>
-  <p>Red drums explode, and you can tow them. A cable stretched across a street unseats whoever hits it. Esc pauses, F is full screen.</p>
+  <p><b>Ball</b> is five a side at the drive-in. Ram the iron wrecking ball into the other team's goal, or hook it, tow it and press Space to heave it where your nose points. First to five, or most goals in three minutes. Nobody is ever out.</p>
+  <p>The mouse wheel or C moves the camera in and out. An empty rocket takes a few knocks: once it smokes, keep clear. Red drums explode, and you can tow them. A cable stretched across a street unseats whoever hits it. Esc pauses, F is full screen.</p>
   <button class="back go">Back</button>
 </section>
 
@@ -63,6 +64,7 @@
   <h2>Settings</h2>
   <label for="music">Music<input id="music" type="range" min="0" max="1" step=".05"></label>
   <label for="sfx">Sound effects<input id="sfx" type="range" min="0" max="1" step=".05"></label>
+  <label for="zoom">Camera distance<input id="zoom" type="range" min=".6" max="1.8" step=".05"></label>
   <label for="shake">Camera shake<input id="shake" type="range" min="0" max="1.5" step=".1"></label>
   <label for="sens">Aim speed<input id="sens" type="range" min=".3" max="2.5" step=".1"></label>
   <button class="back go">Back</button>
