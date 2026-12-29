@@ -80,7 +80,3 @@ tests/run.sh demo --round=5 --secs=60 --god                                     
 ## License
 
 MIT. See `LICENSE`.
-
-## Also in this repo
-
-[`boomsaddle/`](boomsaddle/README.md): a separate browser game about riding rockets and yanking people off theirs.
