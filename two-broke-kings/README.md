@@ -9,6 +9,8 @@ time it comes round. Take a piece and its card joins your deck.
 
 **Win** by taking the other king, or by redeeming three of the five regalia.
 
+**[Play it in your browser](https://jtroyer1.github.io/TwoBrokeKings/)**
+
 ## Four tables
 
 | | |
@@ -22,7 +24,7 @@ time it comes round. Take a piece and its card joins your deck.
 
 ## Play
 
-- **On a screen:** open `index.html` in a browser. No install and nothing to build. Each king can be a person or
+- **On a screen:** [play it online](https://jtroyer1.github.io/TwoBrokeKings/), or download this repository and open `index.html` in a browser. No install and nothing to build. Each king can be a person or
   the computer (three strengths), with everyone round the same screen. Your game is saved in the browser, and
   it works offline.
 - **On a table:** print `two-broke-kings-print-and-play.pdf` (A4). Pages 1 to 21 are the small game: rules,
@@ -38,7 +40,7 @@ time it comes round. Take a piece and its card joins your deck.
   serve you.
 - **Regalia** cost 8, 10, 12, 14, 16, in that order, whoever is buying.
 - A pawn that reaches the far row is traded for any piece in the shop.
-- **On the full board** you get two moves a turn, a pawn may take two steps from its second row, and regalia are sold over the counter: you
+- **On the full board** you get two moves a turn (one if you start it in check, so forks bite), a pawn may take two steps from its second row, and regalia are sold over the counter: you
   need a piece on a gold square to redeem one. Two against two has the long pawn step but not the other two rules.
 - **With four kings** play goes clockwise, and unkind favours land on every enemy at once.
 
@@ -51,8 +53,8 @@ The prices, favours and starting positions were set by having the computer play 
 | | Games | Won by each seat | By taking kings | By regalia | Unfinished at 80 rounds | Middle game |
 |---|---|---|---|---|---|---|
 | Two kings | 300 | 154, 142 | 139 | 157 | 4 | 21 rounds |
-| Two kings, full board | 117 | 61, 55 | 60 | 56 | 1 | about 22 rounds |
-| Four kings | 184 | 58, 40, 44, 40 | 120 | 62 | 2 | about 24 rounds |
+| Two kings, full board | 232 | 124, 107 | 121 | 110 | 1 | about 19 rounds |
+| Four kings | 183 | 42, 54, 47, 40 | 112 | 71 | 0 | about 21 rounds |
 | Two against two | 148 | 78 for White and Blue, 70 for Red and Black | 127 | 21 | 0 | 15 rounds |
 
 ## Where things are
