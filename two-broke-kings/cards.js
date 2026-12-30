@@ -44,7 +44,7 @@ var TBK_CARDS = (() => {
                favour: 'Spring clean', does: [{ plays: 1 }, { ask: 'swap' }] },
     vizier:  { kind: 'piece', name: 'Vizier', price: 4, val: 1.5, copies: 4,
                move: { ride: ride(DIAG, 1) }, moveText: 'One step diagonally.',
-               favour: 'Whisper', does: [{ cards: 1 }, { plays: 2 }] },
+               favour: 'Whisper', does: [{ cards: 1 }, { plays: 2 }, { coins: 1 }] },
     rookie:  { kind: 'piece', name: 'Rookie', price: 3, val: 2.6, copies: 4,
                move: { ride: ride(ORTH, 2) }, moveText: 'A rook, but only two squares at a time.',
                favour: 'Beginner’s luck', does: [{ cards: 2 }, { plays: 1 }, { ask: 'drop' }] },

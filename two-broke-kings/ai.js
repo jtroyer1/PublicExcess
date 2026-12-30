@@ -13,7 +13,7 @@ var TBK_AI = (() => {
   // Tuned by playing the computer against itself (tests/arena.js).
   const W = {
     prisoner: 0.3, gold: 0.63, advance: 0.13, kingHome: 0.28, near: 0.11, deckLoss: 0.58, deploy: 0.74, card: 1.43, coin: 0.71, shilling: 2.1, sovereign: 4.6, regalia: 6.94, army: 0.12, glut: 0.66,
-    buy: { pawn: 0.49, knight: 3.4, bishop: 4.31, rook: 5.78, queen: 7.1, grasshopper: 0.62, vizier: 2.37, rookie: 2.06, drummer: 3.41, draughtsman: 2.46, pawnbroker: 2.99,
+    buy: { pawn: 0.49, knight: 3.4, bishop: 4.31, rook: 5.78, queen: 7.1, grasshopper: 0.62, vizier: 3.4, rookie: 2.06, drummer: 3.41, draughtsman: 2.46, pawnbroker: 2.99,
       bailiff: 3.16, cannon: 2.77, jester: 2.53, camel: 3.57, elephant: 6.13, highwayman: 3.94, landlady: 3.39, centaur: 5.51, archbishop: 5.76, chancellor: 6.97, amazon: 8.66 },
   };
 
