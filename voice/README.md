@@ -12,6 +12,8 @@ After changing a line in `scripts/show.gd` (LINES), a weapon's `yell` or a round
 
     python voice/make.py --crowd     (the audience: four bored extras, described in CAST)
 
+Without a graphics card, leave off the cu128 address and add `--takes 4 --batch 2`: about 40 seconds a line, 15 GB of memory.
+
 Only missing lines are recorded, and recordings nobody uses any more are removed. For a different host altogether, change
 `STYLE` in `make.py`, run `python voice/make.py --audition`, then `python voice/make.py --force`.
 

@@ -3,7 +3,7 @@
     python voice/make.py --audition      design the performer from the written description, keep the best audition (host.flac)
     python voice/make.py                 have that performer read every spoken line in the game's scripts, best of several takes
 
-Options: --takes 5, --only TEXT, --force. Recordings are voice/<first ten characters of the md5 of the line>.ogg
+Options: --takes 5, --batch 1 (lines at a time, faster with no graphics card), --only TEXT, --force. Recordings are voice/<first ten characters of the md5 of the line>.ogg
 """
 import argparse, glob, hashlib, json, os, re
 from difflib import SequenceMatcher
@@ -11,6 +11,7 @@ import numpy as np, soundfile as sf, torch, torchaudio, parselmouth
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
+DEVICE = "cuda:0" if torch.cuda.is_available() else "cpu"  # without a graphics card, about a minute a line
 STYLE = ("Male, late fifties, a huge deep bass-baritone voice with a thick, resonant chest and a little gravel. A bombastic old-school "
          "television game show host and ringmaster, live in front of a roaring crowd, at the top of his showmanship. Loud, proud and "
          "larger than life: he rolls and stretches his vowels, drops low for menace and then swells into a booming, triumphant finish. "
@@ -161,7 +162,7 @@ def pace(x, sr, text, ear):
 
 def crowd(a, booth):
     from qwen_tts import Qwen3TTSModel
-    tts = Qwen3TTSModel.from_pretrained("Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign", device_map="cuda:0", dtype=torch.bfloat16)
+    tts = Qwen3TTSModel.from_pretrained("Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign", device_map=DEVICE, dtype=torch.bfloat16)
 
     def take(t, who, seed):
         torch.manual_seed(seed)
@@ -206,7 +207,7 @@ def master(x):
 
 def audition(a, booth):
     from qwen_tts import Qwen3TTSModel
-    tts = Qwen3TTSModel.from_pretrained("Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign", device_map="cuda:0", dtype=torch.bfloat16)
+    tts = Qwen3TTSModel.from_pretrained("Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign", device_map=DEVICE, dtype=torch.bfloat16)
     best = []
     for b in range(5):
         torch.manual_seed(100 + b)
@@ -231,21 +232,27 @@ def audition(a, booth):
 
 def record(a, booth):
     from qwen_tts import Qwen3TTSModel
-    tts = Qwen3TTSModel.from_pretrained("Qwen/Qwen3-TTS-12Hz-1.7B-Base", device_map="cuda:0", dtype=torch.bfloat16)
+    tts = Qwen3TTSModel.from_pretrained("Qwen/Qwen3-TTS-12Hz-1.7B-Base", device_map=DEVICE, dtype=torch.bfloat16)
     ref, sr = sf.read(f"{HERE}/host.flac", dtype="float32")
     like = booth.who(ref, sr)
     prompt = tts.create_voice_clone_prompt(ref_audio=(ref, sr), ref_text=AUDITION)
     every = lines()
     todo = [t for t in every if not a.only or a.only.lower() in t.lower()]
     log = []
+    if not a.force:
+        todo = [t for t in todo if not os.path.exists(f"{a.out}/{name(t)}.ogg")]
+    if a.batch > 1:  # alike in length, so nobody waits for the slowest
+        todo.sort(key=len)
+    wavs, sr = [], 0
     for i, t in enumerate(todo):
         f = f"{a.out}/{name(t)}.ogg"
-        if os.path.exists(f) and not a.force:
-            continue
-        torch.manual_seed(1000 + i)
-        wavs, sr = tts.generate_voice_clone(text=[spoken(t)] * a.takes, language=["English"] * a.takes, voice_clone_prompt=prompt)
+        if i % a.batch == 0:
+            torch.manual_seed(1000 + i)
+            say = [spoken(q) for q in todo[i:i + a.batch] for _ in range(a.takes)]
+            wavs, sr = tts.generate_voice_clone(text=say, language=["English"] * len(say), voice_clone_prompt=prompt)
+        k = i % a.batch * a.takes
         best = None
-        for x in wavs:
+        for x in wavs[k:k + a.takes]:
             x = np.asarray(x, dtype=np.float32)
             if len(x) < sr * 0.4 or np.abs(x).max() < 0.01:
                 continue
@@ -274,6 +281,7 @@ if __name__ == "__main__":
     p.add_argument("--audition", action="store_true")
     p.add_argument("--crowd", action="store_true")
     p.add_argument("--takes", type=int, default=5)
+    p.add_argument("--batch", type=int, default=1)
     p.add_argument("--only")
     p.add_argument("--force", action="store_true")
     p.add_argument("--out", default=HERE)
