@@ -49,10 +49,14 @@ const LINES := {
 }
 const NAMES := ["xX_popcorn_Xx", "gran_of_doom", "bleachers_bob", "LaserTina", "dave_unit9", "notarobot_4", "mildly_haunted", "couchgoblin", "SnackLord", "ad_break_enjoyer", "kevin?", "judge_mental", "MoistCritter", "stage_mum_99", "voidwatcher"]
 const CHAT := {
-	"idle": ["first", "is this a rerun", "my dad is an extra in this one", "who is paying for this", "is the picture meant to be brown", "mods ban the shark", "i used to buy sofas there", "do they get dental", "that llama deserves better", "hi mum", "this used to be a cooking show"],
-	"kill": ["LMAOOO", "he had plans tonight", "SPLASH ZONE", "clip it clip it", "rip that guy specifically", "10/10 splat", "physics teacher in shambles", "i am eating soup why did i look"],
-	"hurt": ["F", "skill issue", "OOF", "walk it off champ", "my gran dodges better and she's a ghost", "that looked expensive"],
-	"over": ["OVERKILL OVERKILL OVERKILL", "IT'S TIME", "AAAAAAAAA", "THE CLOCK THE CLOCK", "goodbye eardrums"],
+	"idle": ["first", "is this a rerun", "my dad is an extra in this one", "who is paying for this", "is the picture meant to be brown", "mods ban the shark", "i used to buy sofas there", "do they get dental", "that llama deserves better", "hi mum", "this used to be a cooking show",
+		"the arrow is my favourite character", "who holds the arrow up", "is that sofa ok", "i know that extra. he owes me a ladder", "my tv is off and i can still hear dazz", "is the duck single",
+		"i applied for this and got the smell instead", "turn it up i'm vacuuming", "my cat has left the room", "taping over my wedding for this", "why is it always tuesday in there"],
+	"kill": ["LMAOOO", "he had plans tonight", "SPLASH ZONE", "clip it clip it", "rip that guy specifically", "10/10 splat", "physics teacher in shambles", "i am eating soup why did i look",
+		"put him back", "he had a coupon", "that was the nice one", "somebody's getting a very small coffin", "ok who had 'knees' in the sweepstake", "he'll feel that yesterday"],
+	"hurt": ["F", "skill issue", "OOF", "walk it off champ", "my gran dodges better and she's a ghost", "that looked expensive",
+		"the big arrow means DON'T hit that one", "have you tried not", "rub some prize on it", "that's going on the form"],
+	"over": ["OVERKILL OVERKILL OVERKILL", "IT'S TIME", "AAAAAAAAA", "THE CLOCK THE CLOCK", "goodbye eardrums", "MY SOUP", "THE DUCK CAN'T LOOK"],
 }
 
 # The audience is hired by the hour. What they say back to a "bit" ("!" = the only sincere applause of the night)...
@@ -396,6 +400,7 @@ func play_update(dt: float) -> void:
 
 
 func on_kill(e) -> void:
+	G.hud.gags.last_words(e)
 	kills += 1
 	combo += 1
 	combo_t = 1.1
@@ -418,6 +423,8 @@ func on_kill(e) -> void:
 func _strike_twelve() -> void:
 	clock = 12.0
 	overkill = 10.0
+	for p in G.world.players:
+		G.hud.gags.tag(p, "overkill", 3)
 	excitement = 1.0
 	G.fx.freeze = 0.25
 	G.fx.flash(G.GOLD, 0.8)
@@ -479,6 +486,7 @@ func on_pick(k, p) -> void:
 				say("prize", 0)
 		2:
 			p.give(k.id)
+			G.hud.gags.tag(p, "gun", 1)
 			var W: Dictionary = p.WEAPONS[k.id]
 			G.fx.say(at, W.name + "!", 38, G.hot(W.col, 1.4), 1.3)
 			G.fx.ring(p.pos, 90, W.col)

@@ -25,7 +25,7 @@ var wheel_v := 0.0
 var wheel_state := 0
 var wheel_t := 0.0
 var wheel_pick := 0
-var ad_i := randi() % 5
+var ad_i := randi() % 100   # hud.gd has the list
 var ad_t := 0.0
 var ads_left := 0
 var slow := 1.0          # cinematic time scale, eases back to 1
@@ -315,7 +315,9 @@ func _room_cleared() -> void:
 	var fast := maxi(0, int(90.0 - w.room_t))
 	room_bonus = (5000 + round_i * 1500 + fast * 100) * (3 if w.room.has("boss") else (2 if here().mystery else 1))
 	G.show.clout += room_bonus
-	room_note = ["Cleared in %d seconds" % int(w.room_t), "The janitor has asked for a transfer", "Several extras are now ex-extras", "Broadcast standards has fainted"].pick_random()
+	room_note = ["Cleared in %d seconds" % int(w.room_t), "The janitor has asked for a transfer", "Several extras are now ex-extras", "Broadcast standards has fainted",
+		"The carpet has been declared a crime scene", "Health and safety: neither", "That was a rental. All of it was a rental", "Somebody find the caterer. All of the caterer",
+		"The mop has handed in its notice", "%d witnesses. No statements" % (G.show.kills / 3 + 2), "Lost property: eleven left shoes"].pick_random()
 	G.show.challenge = {}
 	if w.room.get("boss", "") == "dazz":  # he is saving himself for the speech
 		G.show.unsay("overkill")
@@ -673,7 +675,7 @@ func _menus() -> void:
 				6:
 					s.fullscreen = not s.fullscreen
 					_apply_fullscreen()
-				7: s.arrows = not s.arrows
+				7: s.signs = not s.signs
 				8: out = out or go
 			Sfx.apply_volume()
 			Sfx.play("uimove", -4)

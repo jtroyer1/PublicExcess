@@ -33,34 +33,38 @@ var font_hand: Font
 var font_cc: Font
 var settings := {
 	"music": 0.6, "sfx": 0.8, "host": 1.0, "shake": 1.0,
-	"flash": true, "crt": true, "fullscreen": false, "arrows": true,
+	"flash": true, "crt": true, "fullscreen": false, "signs": true,
 }
 var hi := 0
 var args := {}
+var lite := false   # the browser version's simpler renderer, which needs the lights turned up: see studio.gd
 var prof := {}   # filled only when the test bot is running
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	var f := SystemFont.new()
-	f.font_names = PackedStringArray(["Impact", "Haettenschweiler", "Anton", "Arial Black", "sans-serif"])
-	font = f
-	var u := SystemFont.new()
-	u.font_names = PackedStringArray(["Bahnschrift", "Segoe UI", "Helvetica", "sans-serif"])
-	u.font_weight = 700
-	font_ui = u
-	var h := SystemFont.new()
-	h.font_names = PackedStringArray(["Segoe Print", "Ink Free", "Bradley Hand ITC", "Comic Sans MS", "cursive"])
-	h.font_weight = 700
-	font_hand = h
-	var m := SystemFont.new()
-	m.font_names = PackedStringArray(["Consolas", "Lucida Console", "Courier New", "monospace"])
-	m.font_weight = 700
-	font_cc = m
+	lite = RenderingServer.get_current_rendering_method() == "gl_compatibility"
+	font = _face("anton", ["Impact", "Haettenschweiler", "Anton", "Arial Black", "sans-serif"], 400)
+	font_ui = _face("barlow", ["Bahnschrift", "Segoe UI", "Helvetica", "sans-serif"], 700)
+	font_hand = _face("kalam", ["Segoe Print", "Ink Free", "Bradley Hand ITC", "Comic Sans MS", "cursive"], 700)
+	font_cc = _face("inconsolata", ["Consolas", "Lucida Console", "Courier New", "monospace"], 700)
 	for a in OS.get_cmdline_user_args():
 		var kv := a.trim_prefix("--").split("=")
 		args[kv[0]] = kv[1] if kv.size() > 1 else "1"
 	load_cfg()
+
+
+## Whatever the computer has. A browser will not say, so that version brings its own.
+func _face(file: String, names: Array, weight: int) -> Font:
+	if OS.has_feature("web"):
+		var v := FontVariation.new()
+		v.base_font = load("res://web/fonts/%s.ttf" % file)
+		v.variation_opentype = {"wght": weight}
+		return v
+	var f := SystemFont.new()
+	f.font_names = PackedStringArray(names)
+	f.font_weight = weight
+	return f
 
 
 func load_cfg() -> void:
@@ -157,4 +161,4 @@ func lap(k: String, since: int) -> int:
 
 ## The recordings are read as plain files. In a finished build they sit in a folder next to the game.
 func voice_dir() -> String:
-	return "res://voice/" if OS.has_feature("editor") else OS.get_executable_path().get_base_dir() + "/voice/"
+	return "res://voice/" if OS.has_feature("editor") or OS.has_feature("web") else OS.get_executable_path().get_base_dir() + "/voice/"

@@ -1,6 +1,7 @@
 extends Node
 ## Test contestant. godot --path . -- --bot --round=3 --secs=60 --shots=C:/dir [--god] [--players=2] [--title]
 ## Plays the real game, logs balance and frame times, takes screenshots, quits.
+## --quick only draws the frames around each screenshot, for machines with no graphics card. Run it with --fixed-fps 60.
 
 var t := 0.0
 var shot_i := 0
@@ -132,6 +133,8 @@ func _process(dt: float) -> void:
 		frames = 0
 		acc = 0.0
 		worst = 0.0
+	if G.args.has("quick") and not G.args.has("input"):  # everything here is animated by script, so nothing is missed; frame counts need --fixed-fps
+		RenderingServer.render_loop_enabled = t >= next_shot - 0.05 or m.state == m.S.LOAD
 	if G.args.has("shots") and t >= next_shot:
 		next_shot = t + float(G.args.get("every", "4"))
 		await RenderingServer.frame_post_draw

@@ -8,6 +8,7 @@ const E = preload("res://scripts/enemy.gd")
 const Player = preload("res://scripts/player.gd")
 const Props = preload("res://scripts/prop_art.gd")
 const Show = preload("res://scripts/show.gd")
+const Gags = preload("res://scripts/gags.gd")
 
 const ADS := [
 	{"brand": "GRISTLE-O'S", "line": "The breakfast cereal that fights back.", "small": "Do not eat after it has made eye contact. Call 555-0142.", "a": Color(0.72, 0.42, 0.14), "b": Color(0.24, 0.09, 0.07), "icon": 0},
@@ -15,7 +16,14 @@ const ADS := [
 	{"brand": "LAST RESORT RESORTS", "line": "You can check in.", "small": "Beach is a car park. Sharks are staff. Call 555-0166.", "a": Color(0.4, 0.58, 0.6), "b": Color(0.09, 0.13, 0.19), "icon": 2},
 	{"brand": "HONEST GARY'S LIMBS", "line": "Pre-owned. Mostly left ones.", "small": "Unit 9, behind the tyre place. Cash only. Call 555-0109.", "a": Color(0.74, 0.58, 0.24), "b": Color(0.17, 0.11, 0.12), "icon": 3},
 	{"brand": "SLUMBR", "line": "The mattress that decides when you wake up.", "small": "One hundred night trial. Then an actual trial. Call 555-0177.", "a": Color(0.5, 0.47, 0.6), "b": Color(0.1, 0.09, 0.14), "icon": 4},
+	{"brand": "ARROWS BY GARY", "line": "As seen directly over your head.", "small": "Cannot be removed. We have tried. Call 555-0109. Yes, the limbs man.", "a": Color(0.86, 0.72, 0.16), "b": Color(0.16, 0.1, 0.2), "icon": 5},
+	{"brand": "DR. MOLAR AT HOME", "line": "One string. One door. One smile.", "small": "Door not included. Smile not guaranteed. Doctor not a doctor. Call 555-0131.", "a": Color(0.66, 0.72, 0.68), "b": Color(0.07, 0.16, 0.17), "icon": 6},
+	{"brand": "CRUMBLE & SON", "line": "If it's still standing, we're not finished.", "small": "Formerly Crumble & Sons. Formerly a building firm. Call 555-0188.", "a": Color(0.7, 0.4, 0.26), "b": Color(0.15, 0.12, 0.09), "icon": 7},
+	{"brand": "LOW-FAT LARD", "line": "All of the lard. None of the questions.", "small": "Voted best lard by the people who make the lard. Call 555-0150.", "a": Color(0.74, 0.6, 0.5), "b": Color(0.2, 0.08, 0.1), "icon": 8},
 ]
+const TAGLINES := ["live from a condemned furniture warehouse", "no contestants were harmed before filming", "now in some colour", "sponsored by nobody, despite several letters", "the prizes are real. the exits are painted on"]
+const BREAKS := ["the extras are on their break too", "somebody is mopping. take your time", "dazz is still talking. we have muted him", "please do not feed the contestants", "your arrow is being held by a professional"]
+const CLAUSES := ["small print: the arrow stays with the show.", "small print: 'alive' is used here as a figure of speech.", "small print: the sofa is not liable for the sofa.", "small print: this is also a raffle ticket."]
 const MENU := ["one contestant", "two contestants", "settings", "how to survive", "quit"]
 const SHEET := Color(0.80, 0.77, 0.68)
 const PEN := Color(0.11, 0.13, 0.26)
@@ -26,6 +34,7 @@ var _pen
 var banners: Array = []
 var stamps: Array = []   # big red strike Xs
 var _board: ColorRect
+var gags := Gags.new()
 
 
 func _ready() -> void:
@@ -58,6 +67,8 @@ var tv_time := [0.0, 0.0]   # tests: seconds on show, seconds over a contestant
 
 func update(dt: float) -> void:
 	t += dt
+	if not G.main.paused and G.main.panel == "":
+		gags.update(dt)
 	if not G.main.paused:
 		_tv_move(dt)
 	if banners.size() > 0:
@@ -228,6 +239,8 @@ func banner(text: String, sub := "", col := G.GOLD, dur := 1.7, big := false) ->
 
 func strike(p) -> void:
 	stamps.append([0.0, p.strikes, p.idx])
+	if p.strikes < 3:
+		gags.tag(p, "strike%d" % p.strikes, 2)
 
 
 func _draw() -> void:
@@ -243,9 +256,9 @@ func _draw() -> void:
 			else:
 				_bars()
 				_challenge()
-				_arrows()
 				_pointers()
 				_boss_bar()
+				if st == S.PLAY: gags.draw_mouths(self, _pen)
 				if st == S.INTRO: _intro()
 				if st == S.CLEAR: _clear()
 				if st == S.WHEEL: _wheel()
@@ -255,6 +268,9 @@ func _draw() -> void:
 				if st == S.INTRO or st == S.EXIT: _map(Vector2(34, 742))
 				if st == S.CONTINUE: _continue()
 				if st == S.OVER: _over()
+				if G.settings.signs and st in [S.INTRO, S.PLAY, S.CLEAR, S.EXIT]:
+					gags.draw_signs(self, _pen)
+				if st == S.PLAY or st == S.CONTINUE: gags.draw_form(self)
 				_heckle()
 				if st != S.OVER and st != S.WHEEL:
 					_banner()
@@ -528,24 +544,6 @@ func _heckle() -> void:
 	draw_set_transform(Vector2.ZERO)
 
 
-## You are here. (Settings: player arrows)
-func _arrows() -> void:
-	var S = G.main.S
-	if not G.settings.arrows or not G.main.state in [S.INTRO, S.PLAY, S.CLEAR, S.EXIT]:
-		return
-	for pl in G.world.players:
-		if not pl.alive():
-			continue
-		var c: Color = [Color(1.0, 0.86, 0.12), Color(0.2, 0.95, 1.0)][pl.idx]
-		var q: Vector2 = G.to_screen(pl.pos + Vector2(0, -74)) + Vector2(0, -8.0 - 7.0 * absf(sin(t * 4.5)))
-		draw_set_transform(q)
-		draw_colored_polygon(PackedVector2Array([Vector2(-25, -29), Vector2(25, -29), Vector2(0, 8)]), Color(0.03, 0.02, 0.03, 0.9))
-		draw_colored_polygon(PackedVector2Array([Vector2(-17, -24), Vector2(17, -24), Vector2(0, 0)]), c)
-		if G.world.players.size() > 1:
-			G.text(self, Vector2(0, -44), str(pl.idx + 1), 26, c, 1, 6, Color(0.03, 0.02, 0.03), G.font)
-	draw_set_transform(Vector2.ZERO)
-
-
 func _pointers() -> void:
 	var w = G.world
 	if G.main.state != G.main.S.PLAY:
@@ -660,8 +658,8 @@ func _load_screen() -> void:
 	draw_rect(Rect2(0, 760, 1920, 320), Color(0.06, 0.06, 0.065))
 	draw_rect(Rect2(420, 400, 1080, 240), Color(0.03, 0.03, 0.03, 0.96))
 	G.text(self, Vector2(960, 466), "PLEASE STAND BY", 74, G.PAPER)
-	var tips := ["Plugging everything into one socket...", "Asking the audience to sit nearer the front...", "Peeling the price stickers off the prizes...", "Moving a filing cabinet away from the fire exit..."]
-	G.text(self, Vector2(960, 546), tips[int(Sfx.progress * 3.99)], 26, Color(0.76, 0.74, 0.67), 1, 0, G.INK, G.font_cc)
+	var tips := ["Plugging everything into one socket...", "Asking the audience to sit nearer the front...", "Peeling the price stickers off the prizes...", "Moving a filing cabinet away from the fire exit...", "Hanging an arrow over somebody...", "Telling the extras it is a cooking show..."]
+	G.text(self, Vector2(960, 546), tips[int(Sfx.progress * (tips.size() - 0.01))], 26, Color(0.76, 0.74, 0.67), 1, 0, G.INK, G.font_cc)
 	draw_rect(Rect2(560, 590, 800, 14), Color(0.16, 0.16, 0.15))
 	draw_rect(Rect2(560, 590, 800 * Sfx.progress, 14), Color(0.62, 0.45, 0.13))
 
@@ -709,7 +707,7 @@ func _title() -> void:
 	for i in 6:
 		_letter(Vector2(960 + (i - 2.5) * 158, 408 + sin(i * 1.7 + 1.0) * 6), w2[i], 200, i + 9)
 	_wall_clock(Vector2(1540, 300), 84)
-	Props.tape(p, Vector2(960, 535), "live from a condemned furniture warehouse", 25, -0.012)
+	Props.tape(p, Vector2(960, 535), TAGLINES[int(t / 7.0) % TAGLINES.size()], 25, -0.012)
 	for i in MENU.size():
 		var on: bool = G.main.menu_i == i
 		var y := 640.0 + i * 66.0
@@ -1049,6 +1047,25 @@ func _ad() -> void:
 				p.pop(o)
 		4:
 			p.orbox(-50, -4, 100, 28, 10, Color.WHITE); p.orbox(-46, -18, 30, 18, 8, ad.a); p.eyes(Vector2(10, 8), 10, 7, Vector2.from_angle(t * 0.6), true); p.txt(Vector2(36, -26 - fmod(t * 14, 16)), "Z", 18, ad.a)
+		5:
+			var y := -6.0 * absf(sin(t * 4.0))
+			p.opoly(PackedVector2Array([Vector2(-14, -44 + y), Vector2(14, -44 + y), Vector2(14, -14 + y), Vector2(28, -14 + y), Vector2(0, 14 + y), Vector2(-28, -14 + y), Vector2(-14, -14 + y)]), ad.a)
+			p.txt(Vector2(0, -26 + y), "YOU", 12, G.INK)
+			p.oc(Vector2(0, 30), 10, Color(0.95, 0.75, 0.6)); p.eyes(Vector2(0, 28), 4, 3.4, Vector2.UP)
+		6:
+			p.orbox(24, -46, 34, 88, 2, Color(0.42, 0.28, 0.16)); p.oc(Vector2(31, 2), 3.4, G.GOLD)
+			p.ln(Vector2(31, 2), Vector2(-24, 10 + sin(t * 9.0) * 1.5), 1.4, G.PAPER)
+			p.orbox(-46, -24, 40, 34, 13, Color(0.95, 0.93, 0.84)); p.orbox(-44, 4, 14, 26, 6, Color(0.95, 0.93, 0.84)); p.orbox(-22, 4, 14, 26, 6, Color(0.95, 0.93, 0.84))
+			p.eyes(Vector2(-26, -8), 8, 6.5, Vector2.RIGHT); p.circ(Vector2(-26, 5), 3.6, Color(0.3, 0.05, 0.06))
+		7:
+			var o: Transform2D = p.sub(Vector2(0, 40), 0.16 + 0.05 * sin(t * 1.7))
+			p.orbox(-28, -62, 56, 62, 2, ad.a); p.opoly(PackedVector2Array([Vector2(-36, -62), Vector2(0, -88), Vector2(36, -62)]), Color(0.36, 0.16, 0.12))
+			p.orbox(-7, -24, 14, 24, 2, Color(0.25, 0.17, 0.1)); p.orbox(-21, -50, 12, 12, 1, Color(0.6, 0.75, 0.8)); p.orbox(9, -50, 12, 12, 1, Color(0.6, 0.75, 0.8))
+			p.pop(o)
+			p.oln(Vector2(46, 40), Vector2(24, 2), 5, Color(0.5, 0.36, 0.2))
+		8:
+			p.orbox(-34, -14, 68, 50, 6, ad.a); p.oell(Vector2(0, -16), 38, 10, Color(0.96, 0.93, 0.84)); p.oell(Vector2(6, -24), 18, 9, Color(0.96, 0.93, 0.84))
+			p.txt(Vector2(0, 12), "LARD", 20, G.INK); p.oln(Vector2(12, -26), Vector2(30, -56), 4, Color(0.7, 0.7, 0.72))
 	p.end()
 	p.o = 3.5
 	draw_rect(Rect2(0, 590, 1920, 122), Color(0, 0, 0, 0.42))
@@ -1074,6 +1091,7 @@ func _continue() -> void:
 	_hand(Vector2(-400, -76), "understudies left in the van: %d" % G.main.credits, 29)
 	G.text(self, Vector2(0, 74), str(left), 190, Color(RED_PEN, 0.9))
 	draw_line(Vector2(-400, 244), Vector2(180, 244), G.INK, 2)
+	_hand(Vector2(-400, 302), CLAUSES[G.main.credits % CLAUSES.size()], 19, Color(PEN, 0.8))
 	G.text(self, Vector2(-400, 266), "SIGN HERE (FIRE)", 20, G.INK, 0, 0, G.INK, G.font_ui)
 	if fmod(t, 0.9) < 0.6:
 		_hand(Vector2(-396, 214), "x", 42, RED_PEN)
@@ -1153,7 +1171,7 @@ func _settings() -> void:
 	var y := _panel("SETTINGS", 702)
 	var s: Dictionary = G.settings
 	var rows := [["MUSIC", "< %d%% >" % int(s.music * 100)], ["SOUND EFFECTS", "< %d%% >" % int(s.sfx * 100)], ["THE HOST", "< %d%% >" % int(s.host * 100)],
-		["SCREEN SHAKE", "< %d%% >" % int(s.shake * 100)], ["BRIGHT FLASHES", "ON" if s.flash else "OFF"], ["FILM GRAIN", "ON" if s.crt else "OFF"], ["FULLSCREEN", "ON" if s.fullscreen else "OFF"], ["PLAYER ARROWS", "ON" if s.arrows else "OFF"], ["BACK", ""]]
+		["SCREEN SHAKE", "< %d%% >" % int(s.shake * 100)], ["BRIGHT FLASHES", "ON" if s.flash else "OFF"], ["FILM GRAIN", "ON" if s.crt else "OFF"], ["FULLSCREEN", "ON" if s.fullscreen else "OFF"], ["PLAYER ARROWS", "ON" if s.signs else "OFF"], ["BACK", ""]]
 	for i in rows.size():
 		_row(y + 48 + i * 62, G.main.panel_i == i, rows[i][0], rows[i][1])
 
@@ -1168,6 +1186,7 @@ func _pause() -> void:
 	var y := _panel("PLEASE STAND BY", 390)
 	for i in 4:
 		_row(y + 56 + i * 64, G.main.panel_i == i, ["BACK TO THE CARNAGE", "SETTINGS", "HOW TO SURVIVE", "QUIT TO TITLE"][i], "")
+	_hand(Vector2(960, y + 352), BREAKS[int(G.world.t) % BREAKS.size()], 25, SHEET, 1)
 
 
 func _how() -> void:

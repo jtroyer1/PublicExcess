@@ -348,6 +348,7 @@ func hurt(by) -> void:
 	Sfx.play("hurt")
 	G.show.on_strike(self, by)
 	if strikes >= 3:
+		G.hud.gags.incident(self, by)
 		_die()
 
 

@@ -61,10 +61,13 @@ func wait(s: float) -> void:
 
 
 func snap(n: String) -> void:
+	RenderingServer.render_loop_enabled = true
+	await RenderingServer.frame_post_draw
 	await RenderingServer.frame_post_draw
 	var im := get_viewport().get_texture().get_image()
 	im.resize(1280, 720, Image.INTERPOLATE_LANCZOS)
 	im.save_jpg("%s/in_%s.jpg" % [G.args.shots, n], 0.88)
+	RenderingServer.render_loop_enabled = not G.args.has("quick")
 
 
 func _ready() -> void:
@@ -72,6 +75,8 @@ func _ready() -> void:
 	while m.state != m.S.TITLE:
 		await wait(0.1)
 	await wait(0.6)
+	RenderingServer.render_loop_enabled = not G.args.has("quick")  # see bot.gd
+	await snap("title")
 	await tap(KEY_DOWN)
 	await tap(KEY_DOWN)
 	ok("menu moves", m.menu_i == 2)
