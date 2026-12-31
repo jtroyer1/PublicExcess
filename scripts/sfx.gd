@@ -1,7 +1,9 @@
 extends Node
 ## Every sound in the show is synthesised at boot, on a thread. No samples, no assets.
+## The browser has no spare thread, so web/build.sh does this beforehand and packs the result (BAKED).
 
 const R := 22050
+const BAKED := "res://web/sounds.res"
 enum { SIN, SQR, SAW, TRI, NOI }
 
 var bank := {}
@@ -91,6 +93,13 @@ func _ready() -> void:
 		m.bus = "Music"
 		add_child(m)
 	apply_volume()
+	if ResourceLoader.exists(BAKED):
+		var r := load(BAKED)
+		bank = r.get_meta("bank")
+		tracks = r.get_meta("tracks")
+		progress = 1.0
+		ready_flag = true
+		return
 	_thread = Thread.new()
 	_thread.start(_build)
 

@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>$GODOT_PROJECT_NAME</title>
+<meta name="claude:search" content="Playable browser build of Public Excess, a twin-stick arena shooter about a deadly 1987 TV game show. Press start, then clear rooms of enemies, grab prizes and survive the host. Keyboard and mouse or gamepad, one or two players. Cartoon gore.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#0c0b0a;overflow:hidden}
+#canvas{position:fixed;inset:0;width:100%;height:100%;outline:none;display:block}
+#card{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;color:#e6dec7;font:17px/1.45 "Trebuchet MS","Segoe UI",sans-serif;background:#0c0b0a}
+#art{flex:1;min-height:0;width:100%;object-fit:cover;object-position:52% 60%}
+#card[hidden]{display:none}
+#bar{background:#12100ef2;border-top:4px solid #d6a338;padding:18px 24px;display:flex;flex-wrap:wrap;gap:14px 28px;align-items:center}
+#go{min-height:52px;padding:0 28px;border:0;background:#d6a338;color:#12100e;font:inherit;font-weight:700;font-size:20px;cursor:pointer}
+#go:disabled{background:#3a352c;color:#b9b09a;cursor:progress}
+#go:focus-visible{outline:3px solid #e6dec7;outline-offset:3px}
+dl{margin:0;display:flex;flex-wrap:wrap;gap:4px 22px}
+dl div{display:flex;gap:8px}dt{font-weight:700;color:#d98aa9}dd{margin:0}
+#msg{flex-basis:100%;margin:0;color:#ffb4a0}#msg:empty{display:none}
+</style>
+
+</head><body>
+<canvas id="canvas" tabindex="0">This browser cannot draw the game.</canvas>
+<main id="card"><img id="art" src="title.jpg" alt="Public Excess, live from a condemned furniture warehouse"><section id="bar">
+<button id="go" disabled>Loading</button>
+<dl><div><dt>Move</dt><dd>WASD</dd></div><div><dt>Aim and fire</dt><dd>mouse and left button, or arrow keys</dd></div><div><dt>Dash</dt><dd>Space</dd></div><div><dt>Showstopper</dt><dd>E or Q</dd></div><div><dt>Pause</dt><dd>Esc or P</dd></div></dl>
+<p id="msg" role="alert"></p>
+</section></main>
+<script src="$GODOT_URL"></script>
+<script>
+{
+const cfg = $GODOT_CONFIG;
+const go = document.getElementById('go'), msg = document.getElementById('msg'), card = document.getElementById('card');
+const fail = e => { console.error(e); card.hidden = false; go.textContent = 'Off air'; go.disabled = true; msg.textContent = 'The game could not start: ' + (e && e.message || e); };
+const total = Object.values(cfg.fileSizes || {}).reduce((a, b) => a + b, 0);
+cfg.onProgress = n => { if (go.disabled && total) go.textContent = 'Loading ' + Math.min(99, Math.round(n / total * 100)) + '%'; };
+const missing = Engine.getMissingFeatures({ threads: false });
+if (missing.length) fail('this browser is missing ' + missing.join(', '));
+else {
+  const engine = new Engine(cfg), pack = cfg.executable + '.pck';
+  // Download first, start on the click: browsers only allow sound after one.
+  Promise.all([engine.init(cfg.executable), engine.preloadFile(pack, pack)]).then(() => {
+    go.disabled = false; go.textContent = 'Start the show'; go.focus();
+    go.onclick = () => {
+      go.disabled = true; go.textContent = 'Going live';
+      engine.start({ args: ['--main-pack', pack] }).then(() => { card.hidden = true; document.getElementById('canvas').focus(); }).catch(fail);
+    };
+  }).catch(fail);
+}
+}
+</script>
+</body></html>
+
