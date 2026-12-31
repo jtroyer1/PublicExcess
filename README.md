@@ -31,7 +31,7 @@ all the music is synthesised at start-up. The only asset files are the host's re
 | Pause | Esc or P | Start |
 | Fullscreen | F11 | |
 
-The arrow over your head can be switched off in Settings (player arrows).
+The big arrow over your head can be switched off in Settings (player arrows).
 
 Two contestants: player 1 on keyboard and mouse, player 2 on a gamepad, or two gamepads.
 
@@ -48,6 +48,7 @@ Two contestants: player 1 on keyboard and mouse, player 2 on a gamepad, or two g
 - The arena is bigger than the screen. The camera follows you (or frames both of you), and scraps of tape at the edges point at what is
   out of shot: red for enemies, green for weapons, gold for everything else.
 - The studio audience is paid by the hour. They react to cue cards, with a delay, and answer back.
+- The extras heckle you on their way in, and stop mid-word if you shoot them. Losing a life means paperwork.
 - Dazz, your host, gets winched down on an old television at the big moments. He has a line for everything: see `voice/README.md` for how he was recorded. His volume is in Settings, along with
   shake, flashes and film grain.
 
@@ -61,13 +62,19 @@ Two contestants: player 1 on keyboard and mouse, player 2 on a gamepad, or two g
 | `scripts/kit.gd` | every costume, prop and boss, built from primitives |
 | `scripts/rooms.gd` | rounds, settings, the floor plan, enemy mixes, wheel twists |
 | `scripts/shop.gd` | the gift shop: stock, prices, jokes |
+| `scripts/gags.gd` | the arrows and what is taped to them, what the extras shout, incident forms |
 | `scripts/show.gd` | host, clock, challenges, prizes, chat |
 | `scripts/sfx.gd` | synthesised sound and music |
 | `voice/` | the host's recordings, and the script that makes them |
+| `web/` | what the browser version needs: page, fonts, build script |
 
 ## Making a release
 
 Push a tag such as `v1.0`. GitHub builds the Windows version and puts it under Releases (`.github/workflows/release.yml`).
+
+**For a browser:** `web/build.sh <folder> [path to Godot 4.8]` (needs Godot's web export templates) writes a folder of plain
+files that any web host can serve. The page is `web/shell.html`. Sounds are made during the build, because a browser takes too
+long to make them itself, and `web/fonts/` stands in for the Windows fonts. Licences for those are in `web/licenses.txt`.
 
 ## Tests
 

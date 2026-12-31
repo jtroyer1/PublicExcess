@@ -10,6 +10,9 @@ const TAT := [
 	["bottled applause", "best before 1986", 4], ["air guitar", "strings not included", 3],
 	["dazz's sofa fund", "he sleeps in a car", 5], ["emotional support brick", "it listens", 4],
 	["commemorative napkin", "used. commemoratively", 2], ["half a trophy", "for half a win", 3],
+	["gerald's memoirs", "'llama no more'", 6], ["a nervous duck", "it saw everything", 2],
+	["decoy wallet", "yours was the real one", 7], ["seat 14b", "still occupied", 5],
+	["the deposit", "you won't get it back", 4], ["a map of the exits", "blank", 7],
 ]
 
 
@@ -109,6 +112,7 @@ static func _ring_up(w, s: Stock, p) -> void:
 	if no == "" and show.clout < cost:
 		no = "CAN'T AFFORD IT!"
 		show.say("broke", 1)
+		G.hud.gags.tag(p, "broke", 2)
 	if no != "":
 		s.told = true
 		s.hold = 0.0
@@ -138,7 +142,9 @@ static func _ring_up(w, s: Stock, p) -> void:
 		"cover": p.insurance = mini(3, p.insurance + 2)
 		"star": p.showstoppers = mini(3, p.showstoppers + 1)
 		"cola": p.strikes = 0
-		"tat": show.tat += 1
+		"tat":
+			show.tat += 1
+			G.hud.gags.tag(p, "tat", 2)
 	show.unsay("shop")
 	show.unsay("exit")
 	show.say("tat" if got == "tat" else "bought", 2)

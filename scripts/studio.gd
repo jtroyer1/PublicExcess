@@ -8,6 +8,8 @@ const E = preload("res://scripts/enemy.gd")
 const SQ := 0.788   # cos(38 deg): ground depth on screen
 const SN := 0.616   # sin(38 deg): height on screen
 const WARM := [8.5, 5.5, 4.0, 5.0]
+var gain := 1.0        # the simpler renderer comes out far darker for the same lamps...
+var gain_warm := 1.0   # ...and yellower
 const FEET := 36.0  # actors stand this far below their simulation centre
 const ADS := ["YOU WON!", "CLICK ME", "HOT DEALS", "FREE??", "1 WEIRD\nTRICK", "UPDATE\nNOW"]
 
@@ -87,10 +89,10 @@ var hand_font: Font
 
 func _ready() -> void:
 	G.stage = self
-	var f := SystemFont.new()
-	f.font_names = PackedStringArray(["Segoe Print", "Ink Free", "Bradley Hand ITC", "Comic Sans MS", "cursive"])
-	f.font_weight = 700
-	hand_font = f
+	hand_font = G.font_hand
+	if G.lite:
+		gain = 3.5
+		gain_warm = 2.2
 	mat = ShaderMaterial.new()
 	mat.shader = load("res://shaders/puppet.gdshader")
 	ply = ShaderMaterial.new()
@@ -116,7 +118,7 @@ func _ready() -> void:
 	env.background_color = Color(0.012, 0.012, 0.014)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.62, 0.72, 0.72)
-	env.ambient_light_energy = 0.32
+	env.ambient_light_energy = 0.32 * gain
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.tonemap_exposure = 1.05
 	env.ssao_enabled = true
@@ -200,7 +202,7 @@ func _exit_tree() -> void:
 func _spot(c: Color, energy: float, angle: float) -> SpotLight3D:
 	var s := SpotLight3D.new()
 	s.light_color = c
-	s.light_energy = energy
+	s.light_energy = energy * gain
 	s.spot_range = 16.0
 	s.spot_angle = angle
 	s.shadow_enabled = true
@@ -227,7 +229,7 @@ func _build_host() -> void:
 	var l := SpotLight3D.new()
 	l.position = Vector3(-1.3, 2.7, 1.9)
 	l.light_color = Color(1.0, 0.8, 0.55)
-	l.light_energy = 7.0
+	l.light_energy = 7.0 * gain_warm
 	host_vp.add_child(l)
 	l.look_at_from_position(l.position, Vector3(0, 1.5, 0))
 	var wall := MeshInstance3D.new()
@@ -285,7 +287,7 @@ func _build_rows() -> void:
 	crowd_vp.add_child(c)
 	var l := SpotLight3D.new()
 	l.light_color = Color(0.93, 0.97, 0.88)
-	l.light_energy = 7.0
+	l.light_energy = 7.0 * gain_warm
 	l.spot_range = 9.0
 	l.spot_angle = 50.0
 	crowd_vp.add_child(l)
@@ -620,12 +622,12 @@ func update(dt: float) -> void:
 	var dark: float = G.main.dark_level()
 	var spot: bool = show.challenge.get("id", "") == "spot" and G.main.state == G.main.S.PLAY
 	var lvl: float = (1.0 - dark * 0.97) * (1.0 - party * 0.62) * (0.45 if spot else 1.0) * w.setting.get("level", 1.0)
-	_key.light_energy = lerpf(_key.light_energy, 0.78 * _flick * lvl, G.damp(18, dt))
-	env.ambient_light_energy = 0.23 * maxf(0.1, lvl)
+	_key.light_energy = lerpf(_key.light_energy, 0.78 * _flick * lvl * gain, G.damp(18, dt))
+	env.ambient_light_energy = 0.23 * maxf(0.1, lvl) * gain
 	for i in _warm.size():
-		_warm[i].light_energy = WARM[i] * lvl
+		_warm[i].light_energy = WARM[i] * lvl * gain_warm
 	_beacon.visible = party > 0.02
-	_beacon.light_energy = 40.0 * party
+	_beacon.light_energy = 40.0 * party * gain
 	_beacon.position = p3(G.cam, 7.5)
 	_beacon.rotation = Vector3(-0.72, t * 5.2, 0)
 	_follow.visible = spot
@@ -640,7 +642,7 @@ func update(dt: float) -> void:
 			var pl = w.players[i]
 			var from := p3(pl.pos + Vector2(0, FEET) - pl.aim * 90.0, 2.7)  # held up behind them by someone from the union
 			_torch[i].look_at_from_position(from, p3(pl.pos + pl.aim * 330.0, 0.2))
-			_torch[i].light_energy = 16.0 * dark
+			_torch[i].light_energy = 16.0 * dark * gain
 	for f in _flashes:
 		if f[1] > 0.0:
 			f[1] -= dt
